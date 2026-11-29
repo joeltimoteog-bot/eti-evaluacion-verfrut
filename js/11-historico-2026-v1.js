@@ -39,7 +39,7 @@
     var r = await fetch(AZ + '/admin/' + accion, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (sessionStorage.getItem('eti_token') || '') }, body: JSON.stringify({ filtro: filtro }) });
     var j = await r.json().catch(function () { return {}; });
     if (r.status === 401) throw new Error('Tu sesión de administrador venció: vuelve a iniciar sesión');
-    if (!r.ok || !j.success) throw new Error(j.error || ('Azure ' + r.status));
+    if (!r.ok || !j.success) throw new Error(j.error || ('Supabase ' + r.status));
     return j;
   }
   function secsDe(p) {
@@ -75,7 +75,7 @@
     if (docs[EMPL_0710] && !(docs[EMPL_0710].rutas || []).some(function (r) { return /LOMA NEGRA/i.test(r.nom); })) plan.push({ op: 'agregarRuta', id: EMPL_0710, motivo: '07-oct Aproa empleados: ruta LOMA NEGRA restaurada desde la hoja de respaldo' });
     console.table(plan.map(function (p) { return { operacion: p.op, registro: p.id || '(nuevo)', detalle: p.motivo }; }));
     if (!aplicar) { console.log('Simulación: no se cambió nada. Para aplicar: await etiHistorico2026(true)'); return { simulacion: true, plan: plan, notas: log }; }
-    if (!confirm('Se aplicarán ' + plan.length + ' cambios en Firebase y Azure (con respaldo). ¿Continuar?')) return { cancelado: true };
+    if (!confirm('Se aplicarán ' + plan.length + ' cambios en Supabase y en su copia (con respaldo). ¿Continuar?')) return { cancelado: true };
     descargar('respaldo-eti-historico-' + new Date().toISOString().slice(0, 19).replace(/:/g, '') + '.json', { generado: new Date().toISOString(), por: quien, firebase: docs, azure: az.filas || [] });
     var D = fbdb.collection('evaluaciones_depuradas'), hecho = [];
     for (var i = 0; i < plan.length; i++) {
@@ -86,7 +86,7 @@
           await D.doc(p.id).set(Object.assign({}, d, { depuradoEn: new Date().toISOString(), depuradoPor: quien, motivoDepuracion: p.motivo, coleccionOrigen: COL_EVAL }));
           var n = await azEliminarDoc(d, p.id);
           await C.doc(p.id).delete();
-          hecho.push(p.motivo + ' · Azure −' + n);
+          hecho.push(p.motivo + ' · Supabase −' + n);
         } else if (p.op === 'quitarRuta') {
           var d2 = docs[p.id], ref2 = C.doc(p.id);
           await D.doc(p.id + '_ruta' + p.idx).set({ evalId: p.id, ruta: d2.rutas[p.idx], depuradoEn: new Date().toISOString(), depuradoPor: quien, motivoDepuracion: p.motivo });
@@ -95,7 +95,7 @@
           var d2b = Object.assign({}, d2, { rutas: nuevas, resGen: resGen(nuevas) });
           await ref2.update({ rutas: nuevas, resGen: d2b.resGen, rutasOriginal: d2.rutas, editadoPor: quien, editadoEn: new Date().toISOString(), motivoEdicion: p.motivo, azOk: false });
           var m2 = await azInsertarDoc(d2b, p.id, ref2);
-          hecho.push(p.motivo + ' · Azure −' + n2 + ' +' + m2);
+          hecho.push(p.motivo + ' · Supabase −' + n2 + ' +' + m2);
         } else if (p.op === 'agregarRuta') {
           var d3 = docs[p.id], ref3 = C.doc(p.id);
           var n3 = await azEliminarDoc(d3, p.id);
@@ -103,7 +103,7 @@
           var d3b = Object.assign({}, d3, { rutas: r3, resGen: resGen(r3) });
           await ref3.update({ rutas: r3, resGen: d3b.resGen, rutasOriginal: d3.rutas, restauradoDesde: 'Registros Evaluaciones ETI. (hoja de respaldo)', restauradoPor: quien, restauradoEn: new Date().toISOString(), azOk: false });
           var m3 = await azInsertarDoc(d3b, p.id, ref3);
-          hecho.push(p.motivo + ' · Azure −' + n3 + ' +' + m3);
+          hecho.push(p.motivo + ' · Supabase −' + n3 + ' +' + m3);
         } else if (p.op === 'crear') {
           var rutas = OBRERO_0710.map(ruta), ref4 = C.doc();
           var payload = { emp: 'RAPEL S.A.C.', sup: 'Alex Zapata Suarez', sector: 'Aproa', tipo: 'obrero', fecha: '2026-10-07', resGen: resGen(rutas),
@@ -113,7 +113,7 @@
             restauradoPor: quien, restauradoEn: new Date().toISOString(), azOk: false };
           await ref4.set(payload);
           var m4 = await azInsertarDoc(payload, ref4.id, ref4);
-          hecho.push(p.motivo + ' · Azure +' + m4 + ' (id ' + ref4.id + ')');
+          hecho.push(p.motivo + ' · Supabase +' + m4 + ' (id ' + ref4.id + ')');
         }
       } catch (e) { hecho.push('ERROR en "' + p.motivo + '": ' + e.message); console.error(e); }
     }

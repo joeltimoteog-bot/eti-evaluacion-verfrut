@@ -62,7 +62,7 @@ function saludHTML(){
   return `<div style="display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;margin:.2rem 0 .6rem"><b style="font-size:.78rem;color:#5B6B85">🩺 Salud del sistema:</b>
     ${ch(SAL.fb?SAL.fb.ok:null,'Firebase',SAL.fb?(SAL.fb.ok?SAL.fb.ms+' ms':SAL.fb.err):'')}
     ${ch(SAL.az?SAL.az.ok:null,'Azure',SAL.az?(SAL.az.ok?SAL.az.ms+' ms':'no responde'):'')}
-    ${ch(pend===0,'Pendientes Azure',String(pend))}
+    ${ch(pend===0,'Pendientes Supabase',String(pend))}
     ${ch(band===0,'Manual sin subir (este equipo)',String(band))}
     ${ch(SAL.banco?SAL.banco.vb>0:null,'Banco',SAL.banco?'v'+SAL.banco.v+' · '+SAL.banco.vb+' preguntas ✅':'')}
     ${ch(SAL.qr?SAL.qr.act>0:null,'QR permanentes',SAL.qr?SAL.qr.act+' activos de '+SAL.qr.tot:'')}
@@ -76,7 +76,7 @@ function filaMan(d){const x=d.data, rs=x.rutas||[], n=rs.reduce((a,r)=>a+(+r.ne|
   apr:rs.reduce((a,r)=>a+((+r.resGrupo||0)>=0.7?(+r.ne||1):0),0),az:x.azOk===true,por:x.nomUsuario||x.usuario||'—'};}
 function escuchar(){
   T.unsub.forEach(u=>{try{u();}catch(e){}}); T.unsub=[]; T.qr=[]; T.man=[]; T.vistos=null; T.err='';
-  const f=db(); if(!f){T.err='Sin conexión a Firebase';pintar();return;}
+  const f=db(); if(!f){T.err='Sin conexión a la base de datos';pintar();return;}
   const t0=new Date(T.dia+'T00:00:00').getTime(), t1=t0+864e5;
   const fe=e=>{console.error('Tráfico:',e);T.err=e.message;pintar();};
   T.unsub.push(f.collection('respuestas_qr').where('ts','>=',t0).where('ts','<',t1).onSnapshot(s=>{
@@ -101,26 +101,26 @@ function render(){
     <div class="m-mut" style="font-size:.8rem">Cada evaluación aparece aquí apenas se guarda: QR (cada trabajador) y manual (supervisor / usuario).</div></div>
     <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
       <input type="date" class="fc" style="width:auto" value="${esc(T.dia)}" onchange="ETITF.dia(this.value)">
-      <label class="m-mut" style="font-size:.8rem;display:flex;gap:4px;align-items:center"><input type="checkbox" ${T.auto?'checked':''} onchange="ETITF.auto(this.checked)"> Reenvío automático a Azure</label>
+      <label class="m-mut" style="font-size:.8rem;display:flex;gap:4px;align-items:center"><input type="checkbox" ${T.auto?'checked':''} onchange="ETITF.auto(this.checked)"> Reenvío automático a Supabase</label>
       <button class="btn bout bsm" onclick="ETITF.exportarDlg()" title="Descarga en Excel todas las evaluaciones (QR y manuales) de un rango de fechas">📥 Exportar Excel</button>
-      <button class="btn bpri bsm" ${T.sync?'disabled':''} onclick="ETITF.sincronizar(true)">${T.sync?'⏳ Enviando…':'☁ Enviar pendientes a Azure'}</button>
+      <button class="btn bpri bsm" ${T.sync?'disabled':''} onclick="ETITF.sincronizar(true)">${T.sync?'⏳ Enviando…':'☁ Enviar pendientes a Supabase'}</button>
     </div></div>
-  ${T.err?`<div class="m-empty" style="color:#C8102E">No se pudo leer Firebase: ${esc(T.err)}</div>`:''}
+  ${T.err?`<div class="m-empty" style="color:#C8102E">No se pudo leer la base de datos: ${esc(T.err)}</div>`:''}
   <div class="tf-kpis">
     <div class="tf-k"><b>${tot}</b><span>Trabajadores evaluados</span></div>
     <div class="tf-k"><b>${nQR}</b><span>📱 Por QR</span></div>
     <div class="tf-k"><b>${nMan}</b><span>📋 Manual (${T.man.length} registros)</span></div>
     <div class="tf-k ${prom>=0.7?'ok':tot?'bad':''}"><b>${tot?pc(prom):'—'}</b><span>Promedio</span></div>
     <div class="tf-k"><b>${apr}</b><span>Aprobados ≥70%</span></div>
-    <div class="tf-k ok"><b>${az}</b><span>☁ Confirmados en Azure</span></div>
-    <div class="tf-k ${pend?'bad':'ok'}"><b>${pend}</b><span>⏳ Por confirmar en Azure</span></div>
+    <div class="tf-k ok"><b>${az}</b><span>☁ Confirmados en Supabase</span></div>
+    <div class="tf-k ${pend?'bad':'ok'}"><b>${pend}</b><span>⏳ Por confirmar en Supabase</span></div>
     <div class="tf-k"><b>${ult10}</b><span>QR últimos 10 min</span></div>
   </div>
   <div id="tf-salud">${saludHTML()}</div>
-  <div class="tf-msg">${T.ultSync?'Último envío a Azure: '+hora(T.ultSync)+' · '+esc(T.ultMsg):'Aún no se reenvió nada en esta sesión.'}</div>
+  <div class="tf-msg">${T.ultSync?'Último envío a Supabase: '+hora(T.ultSync)+' · '+esc(T.ultMsg):'Aún no se reenvió nada en esta sesión.'}</div>
   <div class="tf-grid" style="margin-top:.8rem">
     <section class="m-card"><h3 class="m-tit2">Evaluaciones del día (más recientes primero)</h3>
-      ${F.length?`<div class="tf-wrap"><table class="tf-t"><thead><tr><th>Hora</th><th>Modalidad</th><th>Empresa</th><th>Supervisor</th><th>Sector</th><th>Tipo</th><th>Ruta / Área</th><th>Código</th><th>Eval.</th><th>Resultado</th><th>Azure</th></tr></thead><tbody>
+      ${F.length?`<div class="tf-wrap"><table class="tf-t"><thead><tr><th>Hora</th><th>Modalidad</th><th>Empresa</th><th>Supervisor</th><th>Sector</th><th>Tipo</th><th>Ruta / Área</th><th>Código</th><th>Eval.</th><th>Resultado</th><th>Supabase</th></tr></thead><tbody>
       ${F.slice(0,300).map(r=>`<tr class="${!primera&&!vistos.has(r.mod+r.id)?'tf-nuevo':''}" title="${esc(r.por)}">
         <td>${hora(r.ts)}</td><td><span class="tf-b ${r.mod==='QR'?'tf-qr':'tf-man'}">${r.mod==='QR'?'📱 QR':'📋 Manual'}</span></td>
         <td>${esc(String(r.emp||'').replace(' S.A.C.',''))}</td><td>${esc(r.sup||'—')}</td><td>${esc(r.sector||'—')}</td>
@@ -141,10 +141,10 @@ function render(){
 }
 async function sincronizar(manual){
   if(T.sync||!esAdm()) return;
-  const AZ=window.etiAzure; if(!AZ){if(manual)toast('Módulo de Azure no disponible','e');return;}
+  const AZ=window.etiAzure; if(!AZ){if(manual)toast('Módulo de Supabase no disponible','e');return;}
   const lim=Date.now()-(manual?0:120000);   /* en automático, se da 2 min al celular para confirmar solo */
   const pend=filas().filter(r=>!r.az&&r.ts<lim);
-  if(!pend.length){if(manual)toast('✅ Todo está confirmado en Azure','s');return;}
+  if(!pend.length){if(manual)toast('✅ Todo está confirmado en Supabase','s');return;}
   T.sync=true; render();
   let ok=0,ins=0,ex=0,fallo='';
   try{
@@ -157,8 +157,8 @@ async function sincronizar(manual){
     }
   }catch(e){fallo=e.message;console.error('Tráfico → Azure:',e);}
   T.sync=false; T.ultSync=Date.now();
-  T.ultMsg=fallo?`falló: ${fallo} (se reintenta)`:`${ok} confirmados · ${ins} nuevos en Azure · ${ex} ya estaban`;
-  if(manual) toast(fallo?'⚠ Azure: '+fallo:`✅ ${ok} registros confirmados en Azure`,fallo?'e':'s');
+  T.ultMsg=fallo?`falló: ${fallo} (se reintenta)`:`${ok} confirmados · ${ins} nuevos en Supabase · ${ex} ya estaban`;
+  if(manual) toast(fallo?'⚠ Supabase: '+fallo:`✅ ${ok} registros confirmados en Supabase`,fallo?'e':'s');
   render();
 }
 function abrir(){
@@ -171,7 +171,7 @@ function abrir(){
 /* _EXPORTAR_V1 (03-oct-2026): Excel de evaluaciones por rango de fechas
    Hojas: Evaluaciones (1 fila por trabajador QR / por ruta manual, con % por tema) · Por supervisor · Por pregunta (QR) */
 async function exportar(desde,hasta){
-  const f=db(); if(!f){toast('Sin conexión a Firebase','e');return;}
+  const f=db(); if(!f){toast('Sin conexión a la base de datos','e');return;}
   if(typeof XLSX==='undefined'){toast('No cargó la librería de Excel; recarga la página','e');return;}
   if(!desde||!hasta||hasta<desde){toast('Revisa el rango de fechas','e');return;}
   toast('⏳ Preparando Excel…','i');
@@ -191,11 +191,11 @@ async function exportar(desde,hasta){
     const progTxt=p=>!p?'':p.programada?('Programada '+(p.sesion||'')+' de '+(p.total||'')):'No programada';
     qr.forEach(r=>{const o={'Fecha evaluación':r.fecha||'','Fecha registro':fReg(r.ts),'Fecha original':r.fechaOriginal||'','Modalidad':'QR','Usuario':r.usuarioSup||'','Aplicado con QR de':r.supQR||'',
       'Empresa':r.emp||'','Supervisor':r.sup||'','Sector / zona':r.sector||'','Tipo':r.tipo==='empleado'?'Empleado':'Obrero','Ruta / Área':r.ruta||'','Código':r.cod||'',
-      'Evaluados':1,'Resultado %':P(r.resultado),'Estado':(+r.resultado||0)>=0.7?'APROBADO':'REFUERZO','En Azure':r.azOk?'Sí':'Pendiente','Código QR':r.sesion||'','Banco v':r.bancoVersion||'','Id registro':r.id,'Sexo':r.sexo==='H'?'Hombre':r.sexo==='M'?'Mujer':'','Hombres':r.sexo==='H'?1:0,'Mujeres':r.sexo==='M'?1:0};
+      'Evaluados':1,'Resultado %':P(r.resultado),'Estado':(+r.resultado||0)>=0.7?'APROBADO':'REFUERZO','En Supabase':r.azOk?'Sí':'Pendiente','Código QR':r.sesion||'','Banco v':r.bancoVersion||'','Id registro':r.id,'Sexo':r.sexo==='H'?'Hombre':r.sexo==='M'?'Mujer':'','Hombres':r.sexo==='H'?1:0,'Mujeres':r.sexo==='M'?1:0};
       temas.forEach(t=>{const x=(r.secs||[]).find(y=>y.nom===t);o[t+' %']=x?P(x.pct):'';}); filas.push(o);});
     man.forEach(m=>(m.rutas||[]).forEach((r,ri)=>{const o={'Fecha evaluación':m.fecha||'','Fecha registro':fReg(m.ts),'Fecha original':m.fechaOriginal||'','Modalidad':'Manual','Usuario':m.usuario||'','Aplicado con QR de':'',
       'Empresa':m.emp||'','Supervisor':m.sup||'','Sector / zona':m.sector||'','Tipo':m.tipo==='empleado'?'Empleado':'Obrero','Ruta / Área':r.nom||'','Código':r.cod||'',
-      'Evaluados':+r.ne||1,'Resultado %':P(r.resGrupo),'Estado':(+r.resGrupo||0)>=0.7?'APROBADO':'REFUERZO','En Azure':m.azOk?'Sí':'Pendiente','Código QR':'','Banco v':'','Id registro':m.id+'_'+ri,'Registrado por':m.nomUsuario||m.usuario||'',
+      'Evaluados':+r.ne||1,'Resultado %':P(r.resGrupo),'Estado':(+r.resGrupo||0)>=0.7?'APROBADO':'REFUERZO','En Supabase':m.azOk?'Sí':'Pendiente','Código QR':'','Banco v':'','Id registro':m.id+'_'+ri,'Registrado por':m.nomUsuario||m.usuario||'',
       'Programación':progTxt(m.prog),'Destiempo':m.destiempo?m.destiempo.tipo||'':'','Motivo destiempo':m.destiempo?m.destiempo.motivo||'':'','Reportó a coordinador':m.destiempo?m.destiempo.reportado||'':'','Sexo':'','Hombres':r.hom!=null?+r.hom:'','Mujeres':r.muj!=null?+r.muj:''};
       temas.forEach(t=>{const x=(r.secs||[]).find(y=>y.nom===t);o[t+' %']=x?P(x.pct!=null?x.pct:x.cum):'';}); filas.push(o);}));
     /* por supervisor */

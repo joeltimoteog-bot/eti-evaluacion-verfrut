@@ -84,7 +84,7 @@ function render(){
     <select class="fc" style="width:auto" onchange="ETIMIS.filtro('tipo',this.value)"><option value="">Obreros y empleados</option><option value="obrero" ${M.f.tipo==='obrero'?'selected':''}>Solo obreros</option><option value="empleado" ${M.f.tipo==='empleado'?'selected':''}>Solo empleados</option></select>
     ${TD?`<button class="btn bout bsm" onclick="ETIMIS.recargar()">🔄 Actualizar</button>`:''}
     <button class="btn bpri bsm" onclick="window.ETITF&&ETITF.exportar('${esc(M.desde)}','${esc(M.hasta)}')">📥 Excel de este rango</button>
-    ${TD&&M.hasta<hoyI()?`<button class="btn bout bsm" style="border-color:#C8102E;color:#C8102E;font-weight:800" title="Elimina en Azure y Firebase TODAS las evaluaciones (QR y manual) del rango elegido. Útil para borrar pruebas." onclick="ETIMIS.limpiarRango()">🧹 Eliminar todo el rango</button>`:''}</div>`:''}
+    ${TD&&M.hasta<hoyI()?`<button class="btn bout bsm" style="border-color:#C8102E;color:#C8102E;font-weight:800" title="Elimina en Supabase y su copia de respaldo TODAS las evaluaciones (QR y manual) del rango elegido. Útil para borrar pruebas." onclick="ETIMIS.limpiarRango()">🧹 Eliminar todo el rango</button>`:''}</div>`:''}
   ${!adm?infBarra(R):''}
   ${(()=>{if(adm)return'';const t0=new Date(hoyI()+'T00:00:00').getTime();const fuera=[...M.qrA,...M.qrB,...M.man].filter(r=>(r.ts||0)>=t0&&r.fecha&&(r.fecha<M.desde||r.fecha>M.hasta));if(!fuera.length)return'';const fs=[...new Set(fuera.map(r=>r.fecha))].sort();const n=fuera.reduce((a,r)=>a+(r.rutas?r.rutas.reduce((b,x)=>b+(+x.ne||1),0):1),0);
     return `<div style="background:#EAF1FF;border:1px solid #B9CDF5;border-radius:12px;padding:.6rem .9rem;margin:-.3rem 0 .9rem;font-size:.84rem;display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap"><span>📌 Hoy registraste <b>${n}</b> evaluado(s) con fecha de evaluación <b>${fs.map(fF).join(', ')}</b>, fuera del rango elegido.</span><button class="btn bout bsm" onclick="ETIMIS.rango('${fs[0]<M.desde?fs[0]:M.desde}','${hoyI()}')">Ver esas evaluaciones →</button></div>`;})()}
@@ -106,7 +106,7 @@ function render(){
     ${F.slice(0,800).map(r=>`<tr><td><b>${fF(r.fecha)}</b>${r.fo?`<div style="font-size:.68rem;color:#5B6B85" title="Fecha corregida por el administrador">antes ${fF(r.fo)}</div>`:''}</td><td style="font-size:.75rem;${r.ts&&iso(new Date(r.ts))!==r.fecha?'color:#B26A00;font-weight:700':''}" title="${r.ts&&iso(new Date(r.ts))!==r.fecha?'Registrado en un día distinto a la fecha de evaluación':''}">${r.ts?new Date(r.ts).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—'}</td>${TD?`<td>${esc(r.sup||'—')}</td>`:''}
       <td>${r.mod==='QR'?'📱 QR':'📋 Manual'}</td><td>${esc(String(r.emp||'').replace(' S.A.C.',''))}</td><td>${esc(r.sector||'—')}</td>
       <td>${r.tipo==='empleado'?'💼 Empleado':'👷 Obrero'}</td><td><b>${esc(r.ruta||'—')}</b>${r.apl?` <span title="Aplicada con el QR de ${esc(r.apl)} (atribuida por programación)" style="font-size:.72rem;color:#5B6B85">🤝 ${esc(r.apl.split(' ')[0])}</span>`:''}</td><td>${esc(r.cod||'—')}</td><td>${r.n}</td>
-      <td><b style="color:${r.res>=0.7?'#007A3D':'#C8102E'}">${pc(r.res)}</b></td><td>${r.az?'☁ ✓':'⏳'}</td>${adm?`<td style="white-space:nowrap"><button class="m-ico" title="Cambiar la fecha de evaluación (Azure y Firebase)" onclick="ETIMIS.editarFecha('${esc(r.key)}')">📅</button><button class="m-ico" title="Eliminar (Azure y Firebase)" onclick="ETIMIS.eliminar('${esc(r.key)}')">🗑</button></td>`:''}</tr>`).join('')}
+      <td><b style="color:${r.res>=0.7?'#007A3D':'#C8102E'}">${pc(r.res)}</b></td><td>${r.az?'☁ ✓':'⏳'}</td>${adm?`<td style="white-space:nowrap"><button class="m-ico" title="Cambiar la fecha de evaluación (Supabase y su copia de respaldo)" onclick="ETIMIS.editarFecha('${esc(r.key)}')">📅</button><button class="m-ico" title="Eliminar (Supabase y su copia de respaldo)" onclick="ETIMIS.eliminar('${esc(r.key)}')">🗑</button></td>`:''}</tr>`).join('')}
     </tbody></table></div>${F.length>800?`<div class="m-mut" style="font-size:.78rem;margin-top:.4rem">Mostrando 800 de ${F.length}. Usa 📥 Excel para ver todos.</div>`:''}`:`<div class="m-empty">${M.cargando?'Cargando…':''} No hay evaluaciones entre ${fF(M.desde)} y ${fF(M.hasta)}. Apenas un trabajador responda tu QR o registres una manual, aparecerá aquí.</div>`}</section>`;
 }
 /* contador en el Inicio del supervisor */
@@ -246,7 +246,7 @@ window.ETIMIS={
       filtro={sesion_id:r.ses,ids:[r.key]}; txt=`la respuesta QR de ${fF(r.fecha)} · ${r.sector||'—'} · ${r.ruta||'—'} ${r.cod||''} (${pc(r.res)})`; }
     else { filtro={desde:r.fecha,hasta:r.fecha,sector:r.sector||'',ruta:r.ruta||'',codigo:r.cod||''};
       txt=`la evaluación manual de ${fF(r.fecha)} · ${r.sector||'—'} · ${r.ruta||'—'} ${r.cod||''} (${r.n} evaluados). Nota: se eliminan todos los registros de esa ruta/código en ese sector y fecha`; }
-    if(typeof confMod==='function') confMod('¿Eliminar '+(r.mod==='QR'?'esta respuesta QR?':'esta evaluación manual?'),'Se elimina en Azure y Firebase '+txt+'. No se puede deshacer.',async()=>{await window.etiAdminCambio(filtro,null,'Eliminando');if(M.todos)cargarTodos();else render();});
+    if(typeof confMod==='function') confMod('¿Eliminar '+(r.mod==='QR'?'esta respuesta QR?':'esta evaluación manual?'),'Se elimina en Supabase y su copia de respaldo '+txt+'. No se puede deshacer.',async()=>{await window.etiAdminCambio(filtro,null,'Eliminando');if(M.todos)cargarTodos();else render();});
   },
   reporte(){verReporte();},
   /* _BTN_CHECKLIST_V1 (19-oct): acceso directo al Informe Check List (abre el reporte y lanza el formulario) */
@@ -387,7 +387,7 @@ table{${pca}}</style></head><body>
     if(M.hasta>=hoyI()){toast('El rango no puede incluir hoy. Ajusta la fecha "hasta" a un día anterior.','e');return;}
     const F=filas(M.desde,M.hasta), n=F.reduce((a,r)=>a+r.n,0); if(!n){toast('No hay evaluaciones en el rango','i');return;}
     const sects=[...new Set(F.map(r=>r.sector||''))];
-    const ok=await new Promise(res=>{if(typeof confMod!=='function'){res(confirm('¿Eliminar '+n+' evaluados?'));return;}confMod('🧹 ¿Eliminar TODO el rango '+fF(M.desde)+' – '+fF(M.hasta)+'?','Se eliminarán '+n+' evaluado(s) de '+F.length+' registro(s) ('+sects.filter(Boolean).length+' sector(es)) en Azure y Firebase. No se puede deshacer.',()=>res(true));setTimeout(()=>{const b=document.getElementById('mov');const chk=setInterval(()=>{if(!b.classList.contains('open')){clearInterval(chk);res(false);}},300);},500);});
+    const ok=await new Promise(res=>{if(typeof confMod!=='function'){res(confirm('¿Eliminar '+n+' evaluados?'));return;}confMod('🧹 ¿Eliminar TODO el rango '+fF(M.desde)+' – '+fF(M.hasta)+'?','Se eliminarán '+n+' evaluado(s) de '+F.length+' registro(s) ('+sects.filter(Boolean).length+' sector(es)) en Supabase y su copia de respaldo. No se puede deshacer.',()=>res(true));setTimeout(()=>{const b=document.getElementById('mov');const chk=setInterval(()=>{if(!b.classList.contains('open')){clearInterval(chk);res(false);}},300);},500);});
     if(!ok) return;
     let i=0; for(const sec of sects){i++; try{await window.etiAdminCambio({desde:M.desde,hasta:M.hasta,sector:sec},null,'Eliminando '+(sec||'sin sector')+' ('+i+'/'+sects.length+')');}catch(e){console.error(e);} }
     toast('🧹 Limpieza terminada. Verifica Indicadores y Tráfico.','s'); cargarTodos();
@@ -397,13 +397,13 @@ table{${pca}}</style></head><body>
     const r=filas(M.desde,M.hasta).find(x=>x.key===key); if(!r){toast('Registro no encontrado','e');return;}
     const tipo=r.mod==='QR'?'QR':'MANUAL', id=tipo==='QR'?r.key:r.doc;
     const nota=`Registro de <b>${esc(r.sup||'')}</b> · ${esc(r.sector||'—')} · ${esc(r.ruta||'—')} ${esc(r.cod||'')}<br>Fecha de evaluación actual: <b>${fF(r.fecha)}</b> · registrado el ${r.ts?new Date(r.ts).toLocaleString('es-PE'):'—'}`+
-      (tipo==='MANUAL'?'<br><b>Nota:</b> en una evaluación manual la fecha se cambia para todas las rutas de ese registro.':'')+'<br>Se corrige en Azure y Firebase y se guarda la fecha original.';
+      (tipo==='MANUAL'?'<br><b>Nota:</b> en una evaluación manual la fecha se cambia para todas las rutas de ese registro.':'')+'<br>Se corrige en Supabase y su copia de respaldo y se guarda la fecha original.';
     window.etiMiniForm('📅 Cambiar fecha de evaluación',nota,[{k:'f',lbl:'Fecha real de la evaluación (dd/mm/aaaa)',v:fF(r.fecha)}],async v=>{
       const t=String(v.f||'').trim(), m1=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/), m2=t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const nueva=m1?m1[3]+'-'+m1[2].padStart(2,'0')+'-'+m1[1].padStart(2,'0'):m2?t:'';
       if(!nueva||isNaN(new Date(nueva+'T00:00:00'))){toast('Escribe la fecha como dd/mm/aaaa','e');return;}
       if(nueva>hoyI()){toast('La fecha de evaluación no puede ser futura','e');return;}
-      toast('⏳ Cambiando la fecha en Azure y Firebase…','i');
+      toast('⏳ Cambiando la fecha en Supabase y su copia de respaldo…','i');
       try{const x=await window.etiCambiarFecha(tipo,id,nueva);
         if(x&&x.sinCambio){toast('La fecha ya era esa','i');return;}
         toast('✅ Fecha corregida: '+fF(x.vieja)+' → '+fF(x.nueva),'s');

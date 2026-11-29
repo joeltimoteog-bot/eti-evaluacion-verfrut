@@ -50,7 +50,7 @@
 
   /* ── datos del rango (todos los supervisores; luego se separa en memoria) ── */
   async function cargar(F) {
-    var db = fs(); if (!db) throw new Error('Sin conexión a Firebase');
+    var db = fs(); if (!db) throw new Error('Sin conexión a la base de datos');
     var qr = [], man = [];
     if (F.mod !== 'MANUAL') {
       var qs = await db.collection('respuestas_qr').where('fecha', '>=', F.desde).where('fecha', '<=', F.hasta).get();

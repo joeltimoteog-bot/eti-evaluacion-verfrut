@@ -28,7 +28,7 @@ const META=0.7;
 /* ── Envío / administración en Azure ── */
 async function azPost(registros){
   const r=await fetch(AZ_ETI+'/guardar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({registros})});
-  if(!r.ok) throw new Error('Azure '+r.status);
+  if(!r.ok) throw new Error('Supabase '+r.status);
   return r.json();
 }
 async function azAdmin(accion,filtro,cambios){
@@ -36,7 +36,7 @@ async function azAdmin(accion,filtro,cambios){
   const r=await fetch(AZ_ETI+'/admin/'+accion,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(tk||'')},body:JSON.stringify({filtro,cambios})});
   const j=await r.json().catch(()=>({}));
   if(r.status===401) throw new Error('Tu sesión de administrador venció: vuelve a iniciar sesión');
-  if(!r.ok||!j.success) throw new Error(j.error||('Azure '+r.status));
+  if(!r.ok||!j.success) throw new Error(j.error||('Supabase '+r.status));
   return j;
 }
 function regsDeEval(ev,docId){
@@ -58,7 +58,7 @@ window.etiAzure={post:azPost,regQR:regDeRespuesta,regsManual:regsDeEval,
 /* _CAMBIAR_FECHA_V1 (19-oct-2026): corrige la FECHA DE EVALUACIÓN de un registro (QR o manual) en Azure y Firebase.
    Orden seguro: 1) se borra en Azure (si falla, no se toca nada) · 2) se actualiza Firebase guardando fechaOriginal · 3) se reinserta en Azure (si falla, queda azOk:false y Tráfico lo reenvía). */
 window.etiCambiarFecha=async function(tipo,id,nueva){
-  if(!fbdb) throw new Error('Sin conexión a Firebase');
+  if(!fbdb) throw new Error('Sin conexión a la base de datos');
   if(!sessionStorage.getItem('eti_token')) throw new Error('Tu sesión de administrador venció: vuelve a iniciar sesión');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(nueva)) throw new Error('Fecha inválida');
   const ref=fbdb.collection(tipo==='QR'?'respuestas_qr':COL_EVAL).doc(id), snap=await ref.get();
@@ -102,13 +102,13 @@ async function desdeAzure(desde,hasta){
   const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),15000);
   try{
     const r=await fetch(AZ_ETI+'/stats?desde='+desde+'&hasta='+hasta,{signal:ctl.signal,cache:'no-store',headers:_hSes()});
-    if(!r.ok) throw new Error('Azure '+r.status);
+    if(!r.ok) throw new Error('Supabase '+r.status);
     const j=await r.json(); if(!j.success) throw new Error(j.error||'Azure');
     return (j.filas||[]).map(f=>{ if(!Array.isArray(f.bins)){f.bins=new Array(10).fill(0);f.bins[binDe(f.n?f.sr/f.n:0)]=f.n;} return f; });
   }finally{clearTimeout(t);}
 }
 async function desdeFirebase(desde,hasta){
-  if(!fbdb) throw new Error('Sin Firebase');
+  if(!fbdb) throw new Error('Sin base de datos');
   const filas=[];
   const qr=await fbdb.collection('respuestas_qr').where('fecha','>=',desde).where('fecha','<=',hasta).get();
   qr.docs.forEach(d=>{const x=d.data();const secs={};(x.secs||[]).forEach(s=>secs[s.id]={nom:s.nom,sp:s.pct||0});
@@ -267,7 +267,7 @@ function pintarBase(){
     <p class="m-sub">Evaluados por sector, ruta y código — evaluación manual y por QR (anónima). <span id="ind-fuente" class="m-mut"></span></p></div>
     <div class="m-acts">
       <button class="btn bout bsm" onclick="ETIND.excel()">📊 Excel</button>
-      ${esAdmin()?'<button class="btn bout bsm" onclick="ETIND.sincronizar()" title="Envía a Azure lo que quedó solo en Firebase">🔄 Sincronizar con Azure</button>':''}
+      ${esAdmin()?'<button class="btn bout bsm" onclick="ETIND.sincronizar()" title="Envía a Supabase lo que quedó solo en la copia de respaldo">🔄 Sincronizar con Supabase</button>':''}
       <button class="btn bpri bsm" onclick="ETIND.cargar(true)">↻ Actualizar</button></div></div>
   <div class="m-card" style="padding:.9rem 1rem;margin-bottom:1rem">
     <div class="ix-filtros">
@@ -351,8 +351,8 @@ async function aplicarCambio(filtro,cambios,texto){
   try{ az=await azAdmin(cambios?'editar':'eliminar',filtro,cambios); }catch(e){ azErr=e.message; }
   let fb=0; try{ fb=await fbAplicar(filtro,cambios); }catch(e){ console.error(e); toast('Firebase: '+e.message,'e'); }
   CACHE.clear();
-  if(azErr) toast('⚠ Firebase actualizado ('+fb+'), pero Azure no: '+azErr,'e');
-  else toast(`✅ Listo · Azure ${az.editados!=null?az.editados+' editados':az.eliminados+' eliminados'} · Firebase ${fb}`,'s');
+  if(azErr) toast('⚠ Copia de respaldo actualizada ('+fb+'), pero Supabase no: '+azErr,'e');
+  else toast(`✅ Listo · Supabase ${az.editados!=null?az.editados+' editados':az.eliminados+' eliminados'} · copia de respaldo ${fb}`,'s');
 }
 window.etiAdminCambio=aplicarCambio;
 
@@ -386,7 +386,7 @@ const ETIND={
     const {desde,hasta}=IND.f, sects=(typeof SECTORES_TODOS!=='undefined'?SECTORES_TODOS:[]);
     const campos=tipo==='sector'?[{k:'sector',lbl:'Nuevo nombre de sector / fundo',v:sector,lista:sects.includes(sector)?sects:[sector,...sects]}]
       :[{k:'sector',lbl:'Sector / fundo',v:sector,lista:sects.includes(sector)?sects:[sector,...sects]},{k:'ruta',lbl:'Ruta',v:ruta},{k:'codigo',lbl:'Código',v:codigo}];
-    miniForm(tipo==='sector'?'✏️ Corregir sector':'✏️ Corregir ruta y código',`Se corregirán todos los registros de <b>${esc(tipo==='sector'?sector:ruta+' '+(codigo||''))}</b> entre ${fmtF(desde)} y ${fmtF(hasta)}, en Azure y en Firebase.`,campos,async v=>{
+    miniForm(tipo==='sector'?'✏️ Corregir sector':'✏️ Corregir ruta y código',`Se corregirán todos los registros de <b>${esc(tipo==='sector'?sector:ruta+' '+(codigo||''))}</b> entre ${fmtF(desde)} y ${fmtF(hasta)}, en Supabase y en su copia de respaldo.`,campos,async v=>{
       const filtro={desde,hasta,sector}; if(tipo==='ruta'){filtro.ruta=ruta;filtro.codigo=codigo||'';}
       const cambios={}; if(v.sector&&v.sector!==sector)cambios.sector=v.sector; if(tipo==='ruta'){if(U(v.ruta)!==U(ruta))cambios.ruta=v.ruta; if(U(v.codigo)!==U(codigo))cambios.codigo=v.codigo;}
       if(!Object.keys(cambios).length){toast('No hay cambios','i');return;}
@@ -396,7 +396,7 @@ const ETIND={
   eliminar(tipo,sector,ruta,codigo){
     if(!esAdmin()) return;
     const {desde,hasta}=IND.f, nom=tipo==='sector'?'el sector '+sector:'la ruta '+ruta+(codigo?' ('+codigo+')':'')+' de '+sector;
-    miniForm('🗑 Eliminar registros',`Se eliminarán <b>todas</b> las evaluaciones de <b>${esc(nom)}</b> entre ${fmtF(desde)} y ${fmtF(hasta)} (Azure y Firebase). <b>No se puede deshacer.</b>`,[],async()=>{
+    miniForm('🗑 Eliminar registros',`Se eliminarán <b>todas</b> las evaluaciones de <b>${esc(nom)}</b> entre ${fmtF(desde)} y ${fmtF(hasta)} (Supabase y su copia de respaldo). <b>No se puede deshacer.</b>`,[],async()=>{
       const filtro={desde,hasta,sector}; if(tipo==='ruta'){filtro.ruta=ruta;filtro.codigo=codigo||'';}
       await aplicarCambio(filtro,null,'Eliminando'); ETIND.cargar(true);
     });
@@ -418,16 +418,16 @@ const ETIND={
   },
   async sincronizar(){
     if(!esAdmin()||!fbdb) return;
-    confMod('¿Sincronizar con Azure?','Se enviarán a Azure SQL todas las evaluaciones guardadas en Firebase (manuales y QR). Las que ya existen no se duplican.',async()=>{
+    confMod('¿Sincronizar con Supabase?','Se enviarán a Supabase todas las evaluaciones guardadas en la copia de respaldo (manuales y QR). Las que ya existen no se duplican.',async()=>{
       try{
-        toast('🔄 Leyendo Firebase…','i');
+        toast('🔄 Leyendo la copia de respaldo…','i');
         const regs=[];
         (await fbdb.collection('respuestas_qr').get()).docs.forEach(d=>{const x=d.data();if(x.fecha&&x.resultado!=null)regs.push(regDeRespuesta(x,d.id));});
         (await fbdb.collection(COL_EVAL).get()).docs.forEach(d=>regs.push(...regsDeEval(d.data(),d.id)));
         let ins=0,ex=0;
         for(let i=0;i<regs.length;i+=100){const r=await azPost(regs.slice(i,i+100));ins+=r.insertados||0;ex+=r.existentes||0;
           if(i%500===0) toast(`🔄 Enviando… ${Math.min(i+100,regs.length)} de ${regs.length}`,'i');}
-        toast(`✅ Azure al día: ${ins} nuevos · ${ex} ya estaban`,'s'); CACHE.clear(); ETIND.cargar(true);
+        toast(`✅ Supabase al día: ${ins} nuevos · ${ex} ya estaban`,'s'); CACHE.clear(); ETIND.cargar(true);
       }catch(e){console.error(e);toast('No se pudo sincronizar: '+e.message,'e');}
     });
   }

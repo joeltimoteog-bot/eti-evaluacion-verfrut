@@ -888,7 +888,7 @@ const QR={
   },
   qrConsolidarDia(){
     const s=sesActiva; if(!s||!s.permanente) return; const fecha=diaPerm, key=s.id+'_'+fecha;
-    confMod('¿Consolidar el día '+fmtF(fecha)+'?',`Se calculará el resultado de las respuestas de ese día (agrupado por empresa, sector, tipo, ruta/área y código) y se guardará en Registros. Si ya se consolidó antes, se reemplaza. Cada respuesta individual ya está en Azure e Indicadores.`,async()=>{
+    confMod('¿Consolidar el día '+fmtF(fecha)+'?',`Se calculará el resultado de las respuestas de ese día (agrupado por empresa, sector, tipo, ruta/área y código) y se guardará en Registros. Si ya se consolidó antes, se reemplaza. Cada respuesta individual ya está en Supabase e Indicadores.`,async()=>{
       try{
         const snap=await fbdb.collection(COL_RESP).where('sesion','==',s.id).where('fecha','==',fecha).get();
         const corr=await correctasSesion(s);
@@ -912,12 +912,12 @@ const QR={
     editarForm('✏️ Corregir grupo',`Se corregirán las <b>${respuestas.filter(r=>claveRuta(r)===claveRuta({sector,ruta,cod})).length}</b> respuestas de <b>${esc(ruta)} ${esc(cod)}</b> (${esc(sector)}) en esta sesión.`,{sector,ruta,cod},sects,
       v=>window.etiAdminCambio({sesion_id:sesActiva.id,sector,ruta,codigo:cod||''},v,'Corrigiendo'));},
   qrEliminarGrupo(arr){const [sector,ruta,cod]=arr;
-    confMod('¿Eliminar este grupo?',`Se eliminarán todas las respuestas de ${ruta} ${cod} (${sector}) de esta sesión, en Azure y Firebase. No se puede deshacer.`,
+    confMod('¿Eliminar este grupo?',`Se eliminarán todas las respuestas de ${ruta} ${cod} (${sector}) de esta sesión, en Supabase y su copia de respaldo. No se puede deshacer.`,
       ()=>window.etiAdminCambio({sesion_id:sesActiva.id,sector,ruta,codigo:cod||''},null,'Eliminando'));},
   qrEditarResp(id){const r=respuestas.find(x=>x.id===id);if(!r)return;const sects=SECTORES_TODOS.includes(r.sector)?SECTORES_TODOS:[r.sector,...SECTORES_TODOS];
     editarForm('✏️ Corregir respuesta','Corrige el sector, la ruta o el código de esta respuesta.',{sector:r.sector,ruta:r.ruta,cod:r.cod},sects,
       v=>window.etiAdminCambio({sesion_id:sesActiva.id,ids:[id]},v,'Corrigiendo'));},
-  qrEliminarResp(id){confMod('¿Eliminar esta respuesta?','Se elimina en Azure y Firebase. No se puede deshacer.',()=>window.etiAdminCambio({sesion_id:sesActiva.id,ids:[id]},null,'Eliminando'));},
+  qrEliminarResp(id){confMod('¿Eliminar esta respuesta?','Se elimina en Supabase y su copia de respaldo. No se puede deshacer.',()=>window.etiAdminCambio({sesion_id:sesActiva.id,ids:[id]},null,'Eliminando'));},
   qrEditarSesion(id){const s=sesiones.find(x=>x.id===id);if(!s)return;
     let m=$('ix-modal');if(!m){m=document.createElement('div');m.id='ix-modal';m.className='ix-modal';document.body.appendChild(m);}
     const sups=SUPERVISORES.filter(x=>x.rol!=='Administrador'&&(x.activo!==false||x.nom===s.sup));   /* _EQUIPO_ETI_V1 */
@@ -937,7 +937,7 @@ const QR={
       m.classList.remove('on');
       try{await fbdb.collection(COL_SES).doc(id).update(u);toast('✅ Sesión actualizada','s');}catch(e){toast('No se pudo guardar: '+e.message,'e');}};},
   qrEliminarSesion(id){const s=sesiones.find(x=>x.id===id);if(!s)return;
-    confMod('¿Eliminar la sesión '+id+'?','Se eliminan la sesión, todas sus respuestas (Azure y Firebase) y su resultado consolidado en Registros. No se puede deshacer.',async()=>{
+    confMod('¿Eliminar la sesión '+id+'?','Se eliminan la sesión, todas sus respuestas (Supabase y su copia de respaldo) y su resultado consolidado en Registros. No se puede deshacer.',async()=>{
       try{await window.etiAdminCambio({sesion_id:id},null,'Eliminando sesión');
         const ev=await fbdb.collection(COL_EVAL).where('sesionQR','==',id).get(); for(const d of ev.docs) await d.ref.delete();
         await fbdb.collection(COL_SES).doc(id).delete();

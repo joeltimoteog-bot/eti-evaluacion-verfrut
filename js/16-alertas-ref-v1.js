@@ -237,7 +237,7 @@
     $('alr-pok' + i).onclick = async function () {
       var b = this, S = ses() || {}, f = [$('alr-pf' + i).value, $('alr-pf2' + i).value].filter(Boolean).sort();
       if (!f.length) { aviso('Elige la fecha', 'e'); return; }
-      var db = fsdb(); if (!db) { aviso('Sin conexión a Firebase', 'e'); return; }
+      var db = fsdb(); if (!db) { aviso('Sin conexión a la base de datos', 'e'); return; }
       b.disabled = true; b.textContent = '⏳';
       var semana = function (iso) { var d = new Date(iso + 'T12:00:00'), y = d.getFullYear(), j = new Date(y, 0, 1); while (j.getDay() !== 1) j.setDate(j.getDate() + 1); return Math.floor((d - j) / 604800000) + 1; };
       try {
