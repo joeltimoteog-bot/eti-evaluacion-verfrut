@@ -42,7 +42,7 @@
     });
   }
   function consultar(col, filtros) { return post('eti/consultar', { col: col, filtros: filtros || [], limite: 20000 }).then(function (j) { return (j.docs || []).map(function (d) { return Object.assign({ _id: d.id }, d.datos); }); }); }
-  function sups() { try { return (typeof SUPERVISORES !== 'undefined' ? SUPERVISORES : []).filter(function (s) { return !/admin/i.test(s.rol); }); } catch (e) { return []; } }
+  function sups() { try { return (typeof SUPERVISORES !== 'undefined' ? SUPERVISORES : []).filter(function (s) { return !/admin/i.test(s.rol) && s.activo !== false && !(typeof window.etiEsBajaRL === 'function' && window.etiEsBajaRL(s.nom)); }); } catch (e) { return []; } }   /* _LISTAS_EV_V2 (05-dic-2026): sin inactivos ni dados de baja en el RR.LL. */
   function supDe(nom) { return sups().find(function (s) { return s.nom === nom; }); }
   function userDe(nom) { try { if (typeof userDeSup === 'function') return userDeSup(nom) || ''; } catch (e) {} return ''; }
   function urlEnc(id, previa) { var u = new URL('encuesta.html', location.href); u.hash = ''; u.search = '?s=' + id + (previa ? '&vista=1' : ''); return u.href; }
