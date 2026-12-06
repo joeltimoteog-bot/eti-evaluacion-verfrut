@@ -60,7 +60,7 @@ function crearPantalla(){
 function render(){
   const box=$('mis-box'); if(!box||!$('smis').classList.contains('active')) return;
   const F=filas(M.desde,M.hasta), R=resumen(F), S=ses(), adm=S&&S.rol==='admin', TD=adm&&M.todos;
-  let sups=[]; if(adm){try{sups=(typeof SUPERVISORES!=='undefined'?SUPERVISORES:[]).filter(x=>x.rol!=='Administrador').map(x=>x.nom);}catch(e){}
+  let sups=[]; if(adm){try{sups=(typeof SUPERVISORES!=='undefined'?SUPERVISORES:[]).filter(x=>x.rol!=='Administrador'&&x.activo!==false).map(x=>x.nom);}catch(e){}   /* _LISTAS_EV_V3: inactivos solo si tienen registros (van al grupo del final) */
     /* _SUPS_DATOS_V1 (18-oct): también todo supervisor que ya tenga evaluaciones registradas (aunque no esté en la lista fija) */
     try{const V=window._etiSupsVistos=window._etiSupsVistos||new Set();[...M.qrA,...M.qrB,...M.man].forEach(r=>{if(r&&r.sup)V.add(String(r.sup).trim());});
       const admN=(typeof SUPERVISORES!=='undefined'?SUPERVISORES:[]).filter(x=>x.rol==='Administrador').map(x=>x.nom);

@@ -1291,8 +1291,11 @@ function renderAdminRegistros(){
   const sel=document.getElementById('filtro-sup');
   if(sel){
     const actual=sel.value;
+    /* _LISTAS_EV_V3 (05-dic-2026): dados de baja / inactivos al final, solo consulta */
+    const _esB=s=>{try{return (typeof window.etiEsBajaRL==='function'&&window.etiEsBajaRL(s))||SUPERVISORES.some(x=>x.activo===false&&_cumCoincide(x.nom,s));}catch(e){return false;}};
+    const _op=s=>`<option value="${s}" ${s===actual?'selected':''}>${s}</option>`, _B=sups.filter(_esB);
     sel.innerHTML='<option value="">Todos los supervisores</option>'+
-      sups.map(s=>`<option value="${s}" ${s===actual?'selected':''}>${s}</option>`).join('');
+      sups.filter(s=>!_esB(s)).map(_op).join('')+(_B.length?`<optgroup label="── Dados de baja / inactivos (solo consulta) ──">${_B.map(_op).join('')}</optgroup>`:'');
   }
 
   let filtrados=filtro?todos.filter(r=>(r.nomUsuario||r.usuario)===filtro):todos;
