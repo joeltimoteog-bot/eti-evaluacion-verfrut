@@ -50,7 +50,7 @@ function armarNav(){
     if(T('dash')) it(nav,'📊','Dashboard',()=>irDash(),'dash');
     if(T('ult')) it(nav,'🧾','Último Reporte',()=>verUlt(),'ult');
     if(T('ind')) it(nav,'📈','Indicadores',()=>ETIND.abrir(),'ind');
-    it(nav,'🗂','Mis evaluaciones',()=>window.ETIMIS&&ETIMIS.abrir(),'mis');   /* _MIS_EVAL_V1 */
+    it(nav,'🗂',(window.etiMisVerTodo&&window.etiMisVerTodo())?'Evaluaciones por supervisor':'Mis evaluaciones',()=>window.ETIMIS&&ETIMIS.abrir(),'mis');   /* _MIS_EVAL_V1 · _MIS_CONSULTA_V1 */
   }
 }
 function heroAdmin(){

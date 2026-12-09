@@ -11,6 +11,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const db=()=>(typeof fbdb!=='undefined'?fbdb:null);
 const ses=()=>(typeof SESSION!=='undefined'?SESSION:null);
+/* _MIS_CONSULTA_V1 (09-dic-2026): Joel y Lucia (los mismos del Centro de informes) ven "Evaluaciones por supervisor" (todos los supervisores
+   de sus sedes) aunque entren como supervisores. Eliminar y cambiar fechas sigue siendo solo del administrador. */
+const CONSULTA_TODOS=['jtimoteo','lcastillo'];
+const verTodo=S=>!!S&&(S.rol==='admin'||CONSULTA_TODOS.indexOf(String(S.user||'').toLowerCase().trim())>=0);
+window.etiMisVerTodo=()=>verTodo(ses());
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hoyI=()=>iso(new Date());
 const pc=v=>(Math.round((v||0)*1000)/10).toFixed(1)+'%';
@@ -59,7 +64,7 @@ function crearPantalla(){
 }
 function render(){
   const box=$('mis-box'); if(!box||!$('smis').classList.contains('active')) return;
-  const F=filas(M.desde,M.hasta), R=resumen(F), S=ses(), adm=S&&S.rol==='admin', TD=adm&&M.todos;
+  const F=filas(M.desde,M.hasta), R=resumen(F), S=ses(), esAdm=S&&S.rol==='admin', adm=verTodo(S), TD=adm&&M.todos;   /* _MIS_CONSULTA_V1 */
   let sups=[]; if(adm){try{sups=(typeof SUPERVISORES!=='undefined'?SUPERVISORES:[]).filter(x=>x.rol!=='Administrador'&&x.activo!==false).map(x=>x.nom);}catch(e){}   /* _LISTAS_EV_V3: inactivos solo si tienen registros (van al grupo del final) */
     /* _SUPS_DATOS_V1 (18-oct): también todo supervisor que ya tenga evaluaciones registradas (aunque no esté en la lista fija) */
     try{const V=window._etiSupsVistos=window._etiSupsVistos||new Set();[...M.qrA,...M.qrB,...M.man].forEach(r=>{if(r&&r.sup)V.add(String(r.sup).trim());});
@@ -84,7 +89,7 @@ function render(){
     <select class="fc" style="width:auto" onchange="ETIMIS.filtro('tipo',this.value)"><option value="">Obreros y empleados</option><option value="obrero" ${M.f.tipo==='obrero'?'selected':''}>Solo obreros</option><option value="empleado" ${M.f.tipo==='empleado'?'selected':''}>Solo empleados</option></select>
     ${TD?`<button class="btn bout bsm" onclick="ETIMIS.recargar()">🔄 Actualizar</button>`:''}
     <button class="btn bpri bsm" onclick="window.ETITF&&ETITF.exportar('${esc(M.desde)}','${esc(M.hasta)}')">📥 Excel de este rango</button>
-    ${TD&&M.hasta<hoyI()?`<button class="btn bout bsm" style="border-color:#C8102E;color:#C8102E;font-weight:800" title="Elimina en Supabase y su copia de respaldo TODAS las evaluaciones (QR y manual) del rango elegido. Útil para borrar pruebas." onclick="ETIMIS.limpiarRango()">🧹 Eliminar todo el rango</button>`:''}</div>`:''}
+    ${esAdm&&TD&&M.hasta<hoyI()?`<button class="btn bout bsm" style="border-color:#C8102E;color:#C8102E;font-weight:800" title="Elimina en Supabase y su copia de respaldo TODAS las evaluaciones (QR y manual) del rango elegido. Útil para borrar pruebas." onclick="ETIMIS.limpiarRango()">🧹 Eliminar todo el rango</button>`:''}</div>`:''}
   ${!adm?infBarra(R):''}
   ${(()=>{if(adm)return'';const t0=new Date(hoyI()+'T00:00:00').getTime();const fuera=[...M.qrA,...M.qrB,...M.man].filter(r=>(r.ts||0)>=t0&&r.fecha&&(r.fecha<M.desde||r.fecha>M.hasta));if(!fuera.length)return'';const fs=[...new Set(fuera.map(r=>r.fecha))].sort();const n=fuera.reduce((a,r)=>a+(r.rutas?r.rutas.reduce((b,x)=>b+(+x.ne||1),0):1),0);
     return `<div style="background:#EAF1FF;border:1px solid #B9CDF5;border-radius:12px;padding:.6rem .9rem;margin:-.3rem 0 .9rem;font-size:.84rem;display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap"><span>📌 Hoy registraste <b>${n}</b> evaluado(s) con fecha de evaluación <b>${fs.map(fF).join(', ')}</b>, fuera del rango elegido.</span><button class="btn bout bsm" onclick="ETIMIS.rango('${fs[0]<M.desde?fs[0]:M.desde}','${hoyI()}')">Ver esas evaluaciones →</button></div>`;})()}
@@ -102,16 +107,16 @@ function render(){
       <td>${i?`<span style="color:#007A3D;font-weight:700" title="${esc(i.por&&i.por!==i.usuario?'Emitido por '+i.por:'')}">✅ ${new Date(i.en).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>`:`<span style="color:#8A5A00;font-weight:700">⚠️ pendiente</span>`}</td>
       <td style="white-space:nowrap"><button class="btn bout bsm" onclick="ETIMIS.sup('${nq}')">Ver →</button> <button class="btn bpri bsm" title="Ver / enviar el reporte consolidado de este supervisor" onclick="ETIMIS.reporteDe('${nq}')">📄 Reporte</button> <button class="btn bpri bsm" style="background:#007A3D" title="Emite el Informe Check List ETI (INF-SC-GH-03) en Word" onclick="ETIMIS.checklistDe('${nq}')">📝 Informe</button></td></tr>`;}).join('')}
     </tbody></table></div></section>`;})():''}
-  <section class="m-card">${TD?'<h3 class="m-tit2">Detalle de registros</h3>':''}${F.length?`<div style="overflow:auto;max-height:560px"><table class="m-table"><thead><tr><th>Fecha eval.</th><th>Registrado</th>${TD?'<th>Supervisor</th>':''}<th>Modalidad</th><th>Empresa</th><th>Sector</th><th>Tipo</th><th>Ruta / Área</th><th>Código</th><th>Eval.</th><th>Resultado</th><th>Guardado</th>${adm?'<th></th>':''}</tr></thead><tbody>
+  <section class="m-card">${TD?'<h3 class="m-tit2">Detalle de registros</h3>':''}${F.length?`<div style="overflow:auto;max-height:560px"><table class="m-table"><thead><tr><th>Fecha eval.</th><th>Registrado</th>${TD?'<th>Supervisor</th>':''}<th>Modalidad</th><th>Empresa</th><th>Sector</th><th>Tipo</th><th>Ruta / Área</th><th>Código</th><th>Eval.</th><th>Resultado</th><th>Guardado</th>${esAdm?'<th></th>':''}</tr></thead><tbody>
     ${F.slice(0,800).map(r=>`<tr><td><b>${fF(r.fecha)}</b>${r.fo?`<div style="font-size:.68rem;color:#5B6B85" title="Fecha corregida por el administrador">antes ${fF(r.fo)}</div>`:''}</td><td style="font-size:.75rem;${r.ts&&iso(new Date(r.ts))!==r.fecha?'color:#B26A00;font-weight:700':''}" title="${r.ts&&iso(new Date(r.ts))!==r.fecha?'Registrado en un día distinto a la fecha de evaluación':''}">${r.ts?new Date(r.ts).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—'}</td>${TD?`<td>${esc(r.sup||'—')}</td>`:''}
       <td>${r.mod==='QR'?'📱 QR':'📋 Manual'}</td><td>${esc(String(r.emp||'').replace(' S.A.C.',''))}</td><td>${esc(r.sector||'—')}</td>
       <td>${r.tipo==='empleado'?'💼 Empleado':'👷 Obrero'}</td><td><b>${esc(r.ruta||'—')}</b>${r.apl?` <span title="Aplicada con el QR de ${esc(r.apl)} (atribuida por programación)" style="font-size:.72rem;color:#5B6B85">🤝 ${esc(r.apl.split(' ')[0])}</span>`:''}</td><td>${esc(r.cod||'—')}</td><td>${r.n}</td>
-      <td><b style="color:${r.res>=0.7?'#007A3D':'#C8102E'}">${pc(r.res)}</b></td><td>${r.az?'☁ ✓':'⏳'}</td>${adm?`<td style="white-space:nowrap"><button class="m-ico" title="Cambiar la fecha de evaluación (Supabase y su copia de respaldo)" onclick="ETIMIS.editarFecha('${esc(r.key)}')">📅</button><button class="m-ico" title="Eliminar (Supabase y su copia de respaldo)" onclick="ETIMIS.eliminar('${esc(r.key)}')">🗑</button></td>`:''}</tr>`).join('')}
+      <td><b style="color:${r.res>=0.7?'#007A3D':'#C8102E'}">${pc(r.res)}</b></td><td>${r.az?'☁ ✓':'⏳'}</td>${esAdm?`<td style="white-space:nowrap"><button class="m-ico" title="Cambiar la fecha de evaluación (Supabase y su copia de respaldo)" onclick="ETIMIS.editarFecha('${esc(r.key)}')">📅</button><button class="m-ico" title="Eliminar (Supabase y su copia de respaldo)" onclick="ETIMIS.eliminar('${esc(r.key)}')">🗑</button></td>`:''}</tr>`).join('')}
     </tbody></table></div>${F.length>800?`<div class="m-mut" style="font-size:.78rem;margin-top:.4rem">Mostrando 800 de ${F.length}. Usa 📥 Excel para ver todos.</div>`:''}`:`<div class="m-empty">${M.cargando?'Cargando…':''} No hay evaluaciones entre ${fF(M.desde)} y ${fF(M.hasta)}. Apenas un trabajador responda tu QR o registres una manual, aparecerá aquí.</div>`}</section>`;
 }
 /* contador en el Inicio del supervisor */
 function banner(){
-  const S=ses(); if(!S||S.rol==='admin') return;
+  const S=ses(); if(!S||verTodo(S)) return;   /* _MIS_CONSULTA_V1 */
   const sm=$('sm'); if(!sm) return;
   let b=$('mis-banner');
   if(!b){const ref=sm.querySelector('.mgrid'); if(!ref) return; b=document.createElement('div'); b.id='mis-banner'; ref.parentNode.insertBefore(b,ref);}
@@ -121,7 +126,7 @@ function banner(){
       ${R.n&&!infEnviado()?`<div style="margin-top:.35rem;font-size:.82rem;color:#8A5A00;font-weight:700">⚠️ Recuerda enviar por correo tu informe de evaluaciones de hoy (QR + manual) al terminar.</div>`:infEnviado()?`<div style="margin-top:.35rem;font-size:.82rem;color:#007A3D;font-weight:700">✅ Informe de hoy enviado.</div>`:''}</div>
     <div style="display:flex;gap:.4rem;flex-wrap:wrap">${R.n&&!infEnviado()?`<button class="btn bout bsm" style="border-color:#0B2A6F;color:#0B2A6F;font-weight:800" onclick="event.stopPropagation();ETIMIS.informeHoy()">📧 Enviar informe</button>`:''}<button class="btn bpri bsm">Ver mis evaluaciones →</button></div></div>`;
 }
-function iniciarSup(){const S=ses(); if(!S||S.rol==='admin'||M.user===S.user) return; escuchar(S.user,S.nom);}
+function iniciarSup(){const S=ses(); if(!S||verTodo(S)||M.user===S.user) return; escuchar(S.user,S.nom);}   /* _MIS_CONSULTA_V1 */
 /* _INFORME_SUP_V1 (15-oct-2026): informe consolidado del supervisor (QR + manual, todas sus evaluaciones)
    — se arma solo con lo que ya está en vivo; 📧 correo + 📥 Excel; marca "enviado hoy" y recordatorio en el Inicio. */
 const infKey=()=>'eti_informe_env_'+(M.user||'')+'_'+hoyI();
@@ -414,8 +419,8 @@ table{${pca}}</style></head><body>
     });
   },
   informeDe(n){let u='';try{const x=(typeof getUsuarios==='function'?getUsuarios(true):[]).find(y=>y.rol!=='admin'&&coincide(y.nom,n));u=x?x.user:'';}catch(e){} enviarInforme(n,u);},
-  abrir(){const S=ses(); if(!S) return; crearPantalla(); if(S.rol!=='admin'){iniciarSup(); if(!M.ini){M.ini=true;M.desde=iso(new Date(Date.now()-6*864e5));M.hasta=hoyI();}} go('smis');   /* _RANGO_SUP_V1: el supervisor abre con sus últimos 7 días */
-    if(S.rol==='admin'&&!M.nom&&!M.todos){M.todos=true;const h=new Date();M.desde=iso(new Date(h.getFullYear(),h.getMonth(),1));M.hasta=iso(h);cargarTodos();} render();},
+  abrir(){const S=ses(); if(!S) return; crearPantalla(); if(!verTodo(S)){iniciarSup(); if(!M.ini){M.ini=true;M.desde=iso(new Date(Date.now()-6*864e5));M.hasta=hoyI();}} go('smis');   /* _RANGO_SUP_V1: el supervisor abre con sus últimos 7 días */
+    if(verTodo(S)&&!M.nom&&!M.todos){M.todos=true;const h=new Date();M.desde=iso(new Date(h.getFullYear(),h.getMonth(),1));M.hasta=iso(h);cargarTodos();} render();},
   rango(d,h){if(d)M.desde=d;if(h)M.hasta=h;if(M.hasta<M.desde){const t=M.desde;M.desde=M.hasta;M.hasta=t;}if(M.todos)cargarTodos();else render();},
   filtro(k,v){M.f[k]=v;render();},
   recargar(){if(M.todos)cargarTodos();},
