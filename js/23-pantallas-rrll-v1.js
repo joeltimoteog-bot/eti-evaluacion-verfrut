@@ -18,7 +18,7 @@
   var SEL = {
     estadisticas: ['#atab1'],
     indicadores:  ['#atab12', '.es-it[data-k="ind"]', '.es-it[data-k="dash"]'],
-    trafico:      ['#atab13'],
+    trafico:      ['#atab13', '.es-it[data-k="trafico"]'],
     evaluar:      ['#atab4', '.es-it[data-k="eval"]'],
     qr:           ['#atab9', '.es-it[data-k="qr"]'],
     encuesta:     ['#enc-menu'],

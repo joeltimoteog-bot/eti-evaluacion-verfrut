@@ -14,6 +14,8 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const esAdm=()=>typeof SESSION!=='undefined'&&!!SESSION&&SESSION.rol==='admin';
+/* _TRAFICO_CONSULTA_V1 (09-dic-2026): Lucia ve el Trafico en vivo en solo lectura (sin reenvio a Supabase) */
+const verTf=()=>esAdm()||(typeof window.etiMisVerTodo==='function'&&!!window.etiMisVerTodo());
 const db=()=>(typeof fbdb!=='undefined'?fbdb:null);
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const pc=v=>(Math.round((v||0)*1000)/10).toFixed(1)+'%';
@@ -101,9 +103,9 @@ function render(){
     <div class="m-mut" style="font-size:.8rem">Cada evaluación aparece aquí apenas se guarda: QR (cada trabajador) y manual (supervisor / usuario).</div></div>
     <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
       <input type="date" class="fc" style="width:auto" value="${esc(T.dia)}" onchange="ETITF.dia(this.value)">
-      <label class="m-mut" style="font-size:.8rem;display:flex;gap:4px;align-items:center"><input type="checkbox" ${T.auto?'checked':''} onchange="ETITF.auto(this.checked)"> Reenvío automático a Supabase</label>
+      ${esAdm()?`<label class="m-mut" style="font-size:.8rem;display:flex;gap:4px;align-items:center"><input type="checkbox" ${T.auto?'checked':''} onchange="ETITF.auto(this.checked)"> Reenvío automático a Supabase</label>`:''}
       <button class="btn bout bsm" onclick="ETITF.exportarDlg()" title="Descarga en Excel todas las evaluaciones (QR y manuales) de un rango de fechas">📥 Exportar Excel</button>
-      <button class="btn bpri bsm" ${T.sync?'disabled':''} onclick="ETITF.sincronizar(true)">${T.sync?'⏳ Enviando…':'☁ Enviar pendientes a Supabase'}</button>
+      ${esAdm()?`<button class="btn bpri bsm" ${T.sync?'disabled':''} onclick="ETITF.sincronizar(true)">${T.sync?'⏳ Enviando…':'☁ Enviar pendientes a Supabase'}</button>`:''}
     </div></div>
   ${T.err?`<div class="m-empty" style="color:#C8102E">No se pudo leer la base de datos: ${esc(T.err)}</div>`:''}
   <div class="tf-kpis">
@@ -162,7 +164,7 @@ async function sincronizar(manual){
   render();
 }
 function abrir(){
-  if(!esAdm()) return;
+  if(!verTf()) return;
   css();
   if(!T.unsub.length) escuchar(); else render();
   SAL.t=0; chequeo();
@@ -262,6 +264,13 @@ window.ETITF={
   },
   exportar,
   auto(v){T.auto=!!v;},
+  abrirConsulta(){   /* _TRAFICO_CONSULTA_V1: pantalla propia para quien no es administrador */
+    if(esAdm()){const a=document.querySelector('.screen.active');if(a&&a.id!=='sadmin')go('sadmin');adminTab('trafico');return;}
+    if(!verTf()) return;
+    if(!$('stf')){const d=document.createElement('div');d.className='screen';d.id='stf';
+      d.innerHTML='<div class="dlayout" style="padding:1.2rem;max-width:1300px;margin:0 auto"><div id="admin-trafico" style="display:block"></div></div>';document.body.appendChild(d);}
+    go('stf'); abrir();
+  },
   sincronizar(m){return sincronizar(!!m);}
 };
 function inyectar(){

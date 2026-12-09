@@ -4,7 +4,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const TIT={smis:'Mis evaluaciones',sind:'Indicadores',sm:'Inicio',sp1:'Nueva Evaluación',sp2:'Nueva Evaluación',sp3:'Nueva Evaluación',sres:'Resultados',sdash:'Dashboard',sqr:'Evaluación por QR'};
+const TIT={smis:'Mis evaluaciones',sind:'Indicadores',sm:'Inicio',sp1:'Nueva Evaluación',sp2:'Nueva Evaluación',sp3:'Nueva Evaluación',sres:'Resultados',sdash:'Dashboard',sqr:'Evaluación por QR',stf:'Tráfico en vivo'};
 const TAB_TIT={stats:'Estadísticas',users:'Usuarios',registros:'Registros',eval:'Nueva Evaluación',dash:'Mi Dashboard',prog:'Programación',conectados:'Conectados',cumplimiento:'Cumplimiento',banco:'Banco de Preguntas',accesos:'Control de Accesos',indicadores:'Indicadores',trafico:'Tráfico en vivo'};
 let tabActual='stats';
 function crear(){
@@ -51,6 +51,7 @@ function armarNav(){
     if(T('ult')) it(nav,'🧾','Último Reporte',()=>verUlt(),'ult');
     if(T('ind')) it(nav,'📈','Indicadores',()=>ETIND.abrir(),'ind');
     it(nav,'🗂',(window.etiMisVerTodo&&window.etiMisVerTodo())?'Evaluaciones por supervisor':'Mis evaluaciones',()=>window.ETIMIS&&ETIMIS.abrir(),'mis');   /* _MIS_EVAL_V1 · _MIS_CONSULTA_V1 */
+    if(window.etiMisVerTodo&&window.etiMisVerTodo()) it(nav,'📡','Tráfico en vivo',()=>window.ETITF&&ETITF.abrirConsulta&&ETITF.abrirConsulta(),'trafico');   /* _TRAFICO_CONSULTA_V1 */
   }
 }
 function heroAdmin(){
