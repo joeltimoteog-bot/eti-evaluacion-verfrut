@@ -17,6 +17,13 @@
   var SECTORES = ['El Papayo', 'Limones', 'Los Olivares', 'Aproa', 'Algarrobos', 'San Vicente', 'Planta Rapel', 'Olivares Bajo', 'Santa Rosa', 'Punta Arenas'];
   var ALIAS = { 'PAPAYO': 'EL PAPAYO', 'OLIVARES APROA': 'APROA', 'PLANTA': 'PLANTA RAPEL', 'SANTA ROSA I': 'SANTA ROSA', 'SANTA ROSA II': 'SANTA ROSA', 'SANTA ROSA 1': 'SANTA ROSA', 'SANTA ROSA 2': 'SANTA ROSA' };
   var COORD = { nom: 'Joel Angel Timoteo Gonza', cargo: 'Coordinador de Relaciones Laborales' };
+  var TEMAS_ETI = [   /* _ETI_TEMAS_ABORDADOS_V1: mismas secciones del cuestionario ETI (01-nucleo-evaluaciones.js, SECS) */
+    ['Legislación laboral', 'Remuneración y boleta de pago; jornada legal y horas extras; registro de asistencia; tiempo de refrigerio; beneficios de ley y vacaciones; Reglamento Interno de Trabajo.'],
+    ['Bienestar social', 'Asistenta social; comité y representantes de los trabajadores; buzones de quejas y sugerencias y publicación de respuestas; prevención y denuncia del hostigamiento sexual; licencias de paternidad, maternidad, por familiar grave y por fallecimiento; beneficios adicionales de la empresa.'],
+    ['Sustentabilidad', 'Qué es una empresa sustentable; Objetivos de Desarrollo Sostenible (ODS); buzones verdes de ideas.'],
+    ['Ética empresarial', 'Políticas de ética y buenas prácticas laborales; código de conducta y sus 11 principios; prevención y reporte de fraude, corrupción y favoritismo.'],
+    ['Seguridad y salud en el trabajo', 'Lavado de manos; equipos de protección personal (EPP); ubicación del tópico y del lactario; comunicación de accidentes o malestares.'],
+    ['Compromiso medioambiental', 'Cambio climático y sus consecuencias; protección de la biodiversidad; manejo y segregación de residuos; ahorro de energía.']];
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
@@ -56,13 +63,19 @@
     var Q = await Promise.all([
       consultar('capacitaciones', [['fechaEjecucion', '>=', P.desde], ['fechaEjecucion', '<=', P.hasta]]),
       consultar('programaciones_eti', []),
-      consultar('encuestas_sat', [['fecha', '>=', P.desde], ['fecha', '<=', P.hasta]]).catch(function () { return []; })]);
+      consultar('encuestas_sat', [['fecha', '>=', P.desde], ['fecha', '<=', P.hasta]]).catch(function () { return []; }),
+      /* _ETI_SES_RRLL_V1 (09-dic-2026): + sesiones escaneadas en el modulo Capacitaciones del Sistema RR.LL. (tema ETI), con el sector de su
+         programacion; las programaciones que ya tienen registro en Capacitaciones ETI no se repiten (lo resuelve el servidor) */
+      post('eti/sesionesRRLL', { desde: P.desde, hasta: P.hasta }).then(function (j) { return j.sesiones || []; }).catch(function (e) { console.warn('[_ETI_SES_RRLL_V1]', e && e.message); return null; })]);
     var enAlc = function (sector, emp) { if (alc.sector) return secKey(sector) === secKey(alc.sector); var e = empDe(sector) || U(emp).replace(/\s*S\.?\s*A\.?\s*C\.?$/, ''); return alc.emp ? e === alc.emp : !esOl(sector); };   /* _ETI_SEDE_TODO_V1 */
     var CAP = Q[0].filter(function (x) { return !(x.eliminado || x.anulado || x.eliminada) && enAlc(x.sector, x.empresa); });
+    var RRLL = (Q[3] || []).filter(function (x) { return enAlc(x.sector, x.empresa); }).map(function (x) {   /* _ETI_SES_RRLL_V1 */
+      return { _id: x.id, _origen: 'rrll', programacion: x.programacion, fechaEjecucion: x.fecha, sector: x.sector, empresa: x.empresa, supervisor: x.supervisor, tema: x.tema, varones: x.varones, mujeres: x.mujeres, total: x.total }; });
+    CAP = CAP.concat(RRLL);
     var PRG = Q[1].filter(function (x) { return /CAPACITACI/i.test(x.tema || '') && enAlc(x.sector, x.empresa); })
       .map(function (x) { x.fechas = (Array.isArray(x.fechas) && x.fechas.length ? x.fechas.slice() : [x.fechaProgramada, x.fechaFin || x.fechaProgramada].filter(Boolean)).sort(); return x; });
     var SAT = Q[2].filter(function (x) { return enAlc(x.sector, x.emp); });
-    return { CAP: CAP, PRG: PRG, SAT: SAT };
+    return { CAP: CAP, PRG: PRG, SAT: SAT, rrllOk: Q[3] !== null };
   }
   /* ── 2) calculos ── */
   function armar(P, alc, X) {
@@ -73,12 +86,23 @@
       r.pct = r.ejec + r.venc ? r.ejec / (r.ejec + r.venc) : null; return r;
     };
     var tot = { sesiones: X.CAP.length, total: 0, h: 0, m: 0, plazo: 0, fuera: 0, sinActa: 0 };
+    /* _ETI_SES_RRLL_V1: una sesion escaneada en el RR.LL. no tiene acta propia: su acta es el informe INF-SC-GH-03 que cerro su programacion
+       (plazo: 3 dias habiles, lunes a viernes, desde el ultimo dia del rango). Cuenta UNA vez por programacion en los indicadores de actas. */
+    var PRGi = {}; X.PRG.forEach(function (p) { PRGi[p._id] = p; });
+    var mas3 = function (f) { var d = new Date(f + 'T12:00:00'), n = 0; while (n < 3) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n++; } return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+    var vistos = {};
+    X.CAP.forEach(function (x) {
+      if (x._origen !== 'rrll') return;
+      var p = PRGi[x.programacion], cr = (p && p.cierreRango) || {};
+      if (cr.tipo === 'informe' && cr.fechaInforme) { x.fechaEnvio = cr.fechaInforme; x.fechaLimite = mas3(cr.fin || p.fechas[p.fechas.length - 1]); }
+      x._repetida = !!vistos[x.programacion]; vistos[x.programacion] = 1;
+    });
     var porSec = {}, porTema = {}, porMes = {};
     X.CAP.forEach(function (x) {
       var t = +x.total || ((+x.varones || 0) + (+x.mujeres || 0)), f = String(x.fechaEjecucion || '').slice(0, 10), sk = secTit(x.sector), mes = f.slice(0, 7), tema = String(x.tema || '—').trim();
       tot.total += t; tot.h += +x.varones || 0; tot.m += +x.mujeres || 0;
-      var acta = x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'fuera' : 'plazo') : 'sinActa'; tot[acta]++;
-      var s = porSec[sk] || (porSec[sk] = { sector: sk, sups: {}, sesiones: 0, total: 0, h: 0, m: 0, plazo: 0, fuera: 0, sinActa: 0 }); s.sesiones++; s.total += t; s.h += +x.varones || 0; s.m += +x.mujeres || 0; s[acta]++; if (x.supervisor) s.sups[x.supervisor] = 1;
+      var acta = x._repetida ? 'mismaProg' : x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'fuera' : 'plazo') : 'sinActa'; tot[acta] = (tot[acta] || 0) + 1;
+      var s = porSec[sk] || (porSec[sk] = { sector: sk, sups: {}, sesiones: 0, total: 0, h: 0, m: 0, plazo: 0, fuera: 0, sinActa: 0 }); s.sesiones++; s.total += t; s.h += +x.varones || 0; s.m += +x.mujeres || 0; s[acta] = (s[acta] || 0) + 1; if (x.supervisor) s.sups[x.supervisor] = 1;
       var tm = porTema[tema] || (porTema[tema] = { tema: tema, sesiones: 0, total: 0 }); tm.sesiones++; tm.total += t;
       var ms = porMes[mes] || (porMes[mes] = { mes: mes, sesiones: 0, total: 0 }); ms.sesiones++; ms.total += t;
     });
@@ -97,10 +121,12 @@
     reprog.sort(function (a, b) { return a.ant.localeCompare(b.ant); });
     var sat = null;   /* _SIN_SATISFACCION_V1 (10-nov): la encuesta de satisfaccion no va en este informe */
     var sesiones = X.CAP.slice().sort(function (a, b) { return String(a.fechaEjecucion).localeCompare(String(b.fechaEjecucion)); }).map(function (x) {
+      var rl = x._origen === 'rrll';   /* _ETI_SES_RRLL_V1 */
       return { fecha: fF(x.fechaEjecucion), sector: secTit(x.sector), sup: x.supervisor || '', tema: x.tema || '', h: +x.varones || 0, m: +x.mujeres || 0, total: +x.total || ((+x.varones || 0) + (+x.mujeres || 0)),
-        acta: x.fechaEnvio ? fF(x.fechaEnvio) : '—', plazo: x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'Fuera de plazo' : 'En plazo') : 'Sin acta' }; });
+        reg: rl ? 'Sistema RR.LL. · escaneo' : 'Capacitaciones ETI',
+        acta: x.fechaEnvio ? (rl ? 'INF-SC-GH-03 · ' : '') + fF(x.fechaEnvio) : '—', plazo: x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'Fuera de plazo' : 'En plazo') : (rl ? 'Sin informe' : 'Sin acta') }; });
     var temas = Object.keys(porTema).map(function (k) { return porTema[k]; }).sort(function (a, b) { return b.total - a.total; });
-    return { tot: tot, cumpl: cGen, sectores: sectores, temas: temas, meses: meses, reprog: reprog, sat: sat, sesiones: sesiones };
+    return { tot: tot, cumpl: cGen, sectores: sectores, temas: temas, meses: meses, reprog: reprog, sat: sat, sesiones: sesiones, rrllOk: X.rrllOk !== false };
   }
   function conclusiones(P, alc, R) {
     var L = [], c = R.cumpl, enMeta = R.sectores.filter(function (s) { return s.c.pct != null && s.c.pct >= 0.95; }), bajo = R.sectores.filter(function (s) { return s.c.pct != null && s.c.pct < 0.95; });
@@ -136,14 +162,14 @@
       ['Personal capacitado', String(R.tot.total), 'Hombres ' + R.tot.h + ' · Mujeres ' + R.tot.m, '#0b2a6f'],
       ['Actas en plazo', actas ? pc(R.tot.plazo / actas) : '—', R.tot.plazo + ' en plazo · ' + R.tot.fuera + ' fuera · ' + R.tot.sinActa + ' sin envío', actas ? colP(R.tot.plazo / actas)[1] : '#64748b'],
       ['Reprogramaciones', String(R.reprog.length), R.reprog.filter(function (r) { return r.estado === 'Ejecutada'; }).length + ' ejecutadas · ' + R.reprog.filter(function (r) { return r.estado !== 'Ejecutada'; }).length + ' por ejecutar', R.reprog.length ? '#b45309' : '#15803d'],
-      ['Sesiones registradas', String(R.tot.sesiones), 'en Capacitaciones ETI', '#0b2a6f'],
+      ['Sesiones registradas', String(R.tot.sesiones), 'en Capacitaciones ETI y Sistema RR.LL.', '#0b2a6f'],
       [alc.sector ? 'Fechas por venir' : 'Sectores en meta', alc.sector ? String(c.fut) : enMeta + ' de ' + conPct, alc.sector ? 'programadas dentro del periodo' : 'cumplimiento ≥ 95 %', '#0b2a6f']];
     var logo = CI._logo ? CI._logo() : '';
     var x = (CI._cabecera ? CI._cabecera(razon, titulo, P.nom + ' · emitido el ' + fF(hoy())) : '');
     x += h2('Generalidades') + '<table class="x-kv"><tbody>' + [['Periodo', esc(P.nom) + ' · ' + fF(P.desde) + ' al ' + fF(P.hasta)], ['Empresa', esc(razon)],
       ['Alcance', alc.sector ? 'Sector ' + esc(alc.sector) + (R.sectores[0] && R.sectores[0].sups.length ? ' · ' + esc(R.sectores[0].sups.join(' · ')) : '') : R.sectores.length + ' sectores'],
       ['Tema', 'Capacitaciones ETI · CAP-SC-10 Ética social e ingresos masivos'],
-      ['Fuente de datos', 'Programación ETI del Sistema RR.LL. + registros de Capacitaciones ETI · Supabase'],
+      ['Fuente de datos', 'Programación ETI del Sistema RR.LL. + registros de Capacitaciones ETI + escaneos del módulo Capacitaciones del Sistema RR.LL. · Supabase' + (R.rrllOk ? '' : ' (los escaneos del Sistema RR.LL. no se pudieron leer: vuelve a generar el informe)')],
       ['Emitido por', esc((s.nom || s.user || '') + ' (' + (s.user || '') + ')')]].map(function (r) { return '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>'; }).join('') + '</tbody></table>';
     x += h2('Resumen ejecutivo') + '<div class="x-cards">' + cards.map(function (k) { return '<div style="border-top-color:' + k[3] + '"><span>' + k[0] + '</span><b style="color:' + k[3] + '">' + k[1] + '</b><small>' + esc(k[2]) + '</small></div>'; }).join('') + '</div>';
     x += h2(alc.sector ? 'Cumplimiento del sector' : 'Cumplimiento por sector') + tabla(['Sector', 'Empresa', 'Prog.', 'Ejec.', 'Vencidas', 'Por venir', 'Cumplimiento', 'Capacitados', 'Actas en plazo', 'Estado'],
@@ -156,15 +182,19 @@
       ['Total', c.prog, c.ejec, c.venc, chip(c.pct), R.tot.sesiones, R.tot.total]);
     x += h2('Capacitaciones por tema') + tabla(['Tema', 'Sesiones', 'Capacitados', '% del personal'], R.temas.map(function (t) { return ['<b>' + esc(t.tema) + '</b>', t.sesiones, t.total, R.tot.total ? pc(t.total / R.tot.total) : '—']; }),
       ['left', 'right', 'right', 'right'], ['Total', R.tot.sesiones, R.tot.total, '100%']);
+    /* _ETI_TEMAS_ABORDADOS_V1 (09-dic-2026, pedido de Lucia para auditoria): los 6 ejes del programa ETI = las secciones del cuestionario de evaluacion */
+    x += h2('Temas abordados en las capacitaciones') + '<p class="x-p">En cada sesión del programa ETI se desarrollaron los siguientes ejes temáticos, que son los mismos que mide el cuestionario de evaluación ETI aplicado al personal:</p>' +
+      tabla(['Eje temático', 'Contenidos desarrollados'], TEMAS_ETI.map(function (t, i) { return ['<b>' + (i + 1) + '. ' + esc(t[0]) + '</b>', esc(t[1])]; }), ['left', 'left']);
     x += h2('Reprogramaciones') + '<p class="x-p">Cada fecha no ejecutada lleva el motivo que registró el supervisor; la nueva fecha la asigna la Coordinación de Relaciones Laborales y desde ella se recalcula el plazo del KPI K3.</p>' +
       tabla(['Sector', 'Supervisor', 'Fecha prog.', 'Motivo', 'Nueva fecha', 'Estado'], R.reprog.map(function (r) { return ['<b>' + esc(r.sector) + '</b>', esc(r.sup), fF(r.ant), esc(r.motivo) + (r.detalle ? '<br><small style="color:#64748b">' + esc(r.detalle) + '</small>' : ''), fF(r.nueva),
         est(r.estado, r.estado === 'Ejecutada' ? 'ok' : r.estado === 'Vencida' ? 'bad' : 'med')]; }), ['left', 'left', 'left', 'left', 'left', 'left']);
     if (R.sat && R.sat.n) x += h2('Satisfacción del personal capacitado') + tabla(['Aspecto', 'Puntaje (0–100)'],
       [['Capacitador', R.sat.cap], ['Material', R.sat.mat], ['Contenido', R.sat.cont], ['Logística', R.sat.log], ['<b>General</b>', R.sat.gen]].filter(function (r) { return r[1] != null; }).map(function (r) { return [r[0], '<b>' + Math.round(r[1]) + '</b>']; }), ['left', 'right']) +
       '<p class="x-p">' + R.sat.n + ' respuestas anónimas por QR.</p>';
-    x += h2('Detalle de sesiones registradas') + tabla(['Fecha', 'Sector', 'Supervisor', 'Tema', 'H', 'M', 'Total', 'Acta enviada', 'Plazo'],
-      R.sesiones.map(function (z) { return [z.fecha, esc(z.sector), esc(z.sup), esc(z.tema), z.h, z.m, '<b>' + z.total + '</b>', z.acta, est(z.plazo, z.plazo === 'En plazo' ? 'ok' : z.plazo === 'Sin acta' ? 'info' : 'bad')]; }),
-      ['left', 'left', 'left', 'left', 'right', 'right', 'right', 'left', 'left']);
+    x += h2('Detalle de sesiones registradas') + tabla(['Fecha', 'Sector', 'Supervisor', 'Registrado en', 'H', 'M', 'Total', 'Acta / informe', 'Plazo'],
+      R.sesiones.map(function (z) { return [z.fecha, esc(z.sector), esc(z.sup), esc(z.reg), z.h, z.m, '<b>' + z.total + '</b>', z.acta, est(z.plazo, z.plazo === 'En plazo' ? 'ok' : z.plazo === 'Sin acta' || z.plazo === 'Sin informe' ? 'info' : 'bad')]; }),
+      ['left', 'left', 'left', 'left', 'right', 'right', 'right', 'left', 'left']) +
+      '<p class="x-p"><b>Registrado en:</b> «Capacitaciones ETI» es el formulario del sistema ETI; «Sistema RR.LL. · escaneo» es la asistencia escaneada en el módulo Capacitaciones del Sistema RR.LL. con el tema ETI, asignada al sector por la programación del supervisor (la misma regla del cumplimiento). Si la programación ya tiene su registro en Capacitaciones ETI, sus escaneos no se suman de nuevo.</p>';
     x += h2('Conclusiones') + '<ul class="x-ul">' + K.lista.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
       h2('Acciones de mejora') + '<ul class="x-ul">' + K.acciones.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
     var firmas = alc.sector ? [{ nom: (R.sectores[0] && R.sectores[0].sups[0]) || 'Supervisor(a) de Gestión Humana', cargo: 'Supervisor(a) de Gestión Humana · ' + alc.sector }, COORD]
@@ -223,7 +253,8 @@
     if (R.meses.length) hoja('Meses', [['Mes', 'Prog.', 'Ejec.', 'Vencidas', 'Cumplimiento %', 'Sesiones', 'Capacitados']].concat(R.meses.map(function (m) { return [m.nom, m.c.prog, m.c.ejec, m.c.venc, p(m.c.pct), m.sesiones, m.total]; })));
     hoja('Temas', [['Tema', 'Sesiones', 'Capacitados']].concat(R.temas.map(function (t) { return [t.tema, t.sesiones, t.total]; })));
     hoja('Reprogramaciones', [['Sector', 'Supervisor', 'Fecha prog.', 'Motivo', 'Detalle', 'Nueva fecha', 'Estado']].concat(R.reprog.map(function (r) { return [r.sector, r.sup, fF(r.ant), r.motivo, r.detalle, fF(r.nueva), r.estado]; })));
-    hoja('Sesiones', [['Fecha', 'Sector', 'Supervisor', 'Tema', 'Hombres', 'Mujeres', 'Total', 'Acta enviada', 'Plazo']].concat(R.sesiones.map(function (z) { return [z.fecha, z.sector, z.sup, z.tema, z.h, z.m, z.total, z.acta, z.plazo]; })));
+    hoja('Temas abordados', [['Eje temático', 'Contenidos desarrollados']].concat(TEMAS_ETI.map(function (t, i) { return [(i + 1) + '. ' + t[0], t[1]]; })));   /* _ETI_TEMAS_ABORDADOS_V1 */
+    hoja('Sesiones', [['Fecha', 'Sector', 'Supervisor', 'Tema', 'Registrado en', 'Hombres', 'Mujeres', 'Total', 'Acta / informe', 'Plazo']].concat(R.sesiones.map(function (z) { return [z.fecha, z.sector, z.sup, z.tema, z.reg, z.h, z.m, z.total, z.acta, z.plazo]; })));
     XLSX.writeFile(wb, nombre() + '.xlsx');
   }
 

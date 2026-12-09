@@ -373,7 +373,15 @@
   }
   function imprimirHtml(html, t) {
     var w = window.open('', '_blank'); if (!w) { aviso('Permite las ventanas emergentes para imprimir', 'e'); return; }
-    w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc(t) + '</title><style>@page{size:A4;margin:14mm 12mm}body{margin:0}</style></head><body>' + html + '<script>setTimeout(function(){window.print()},400)<\/script></body></html>');
+    /* _IMPRIMIR_A4_V1 (09-dic-2026): hoja A4 vertical con margenes fijos; el encabezado de cada tabla se repite en cada hoja, las filas y
+       los cuadros no se cortan, los colores se imprimen y cada hoja lleva "Pagina X de N" */
+    var css = '@page{size:A4 portrait;margin:15mm 12mm 16mm 12mm;@bottom-right{content:"Página " counter(page) " de " counter(pages);font:9pt Arial,Helvetica,sans-serif;color:#555}}' +
+      'html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '.x-doc{width:auto!important;max-width:none!important;margin:0!important;font-size:10pt!important}' +
+      '.x-t,.x-kv{font-size:9pt!important;page-break-inside:auto}.x-t thead{display:table-header-group}.x-t tfoot{display:table-row-group}' +
+      '.x-t tr,.x-kv tr,.x-cards>div,.x-firmas,.x-hd{break-inside:avoid;page-break-inside:avoid}.x-h2{break-after:avoid;page-break-after:avoid}' +
+      '.x-chip{font-size:8.5pt!important}img{max-width:100%}';
+    w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + esc(t) + '</title><style>' + css + '</style></head><body>' + html + '<script>setTimeout(function(){window.print()},500)<\/script></body></html>');
     w.document.close();
   }
   function imprimir() {
