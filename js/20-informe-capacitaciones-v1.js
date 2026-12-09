@@ -91,17 +91,30 @@
     var PRGi = {}; X.PRG.forEach(function (p) { PRGi[p._id] = p; });
     var mas3 = function (f) { var d = new Date(f + 'T12:00:00'), n = 0; while (n < 3) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n++; } return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
     var vistos = {};
+    /* _ETI_ACTA_INFORME_V2 (09-dic-2026): TODA sesion (formulario ETI o escaneo del RR.LL.) usa el informe INF-SC-GH-03 que cerro su programacion:
+       fecha del informe; plazo = 3 dias habiles (lunes a viernes) desde el ultimo dia programado; sin informe: "Pendiente" mientras corre el plazo
+       y "Sin informe" cuando vencio. Si la sesion no tiene programacion, queda el acta del formulario como antes. Cuenta UNA vez por programacion. */
+    var progDe = function (x) {
+      if (x._origen === 'rrll') return PRGi[x.programacion] || null;
+      var f = String(x.fechaEjecucion || '').slice(0, 10), k = secKey(x.sector);
+      return X.PRG.find(function (p) { return p.registroId === x._id || (p.registroIds || []).indexOf(x._id) >= 0; }) ||
+        X.PRG.find(function (p) { return secKey(p.sector) === k && p.fechas.length && f >= p.fechas[0] && f <= p.fechas[p.fechas.length - 1]; }) || null;
+    };
     X.CAP.forEach(function (x) {
-      if (x._origen !== 'rrll') return;
-      var p = PRGi[x.programacion], cr = (p && p.cierreRango) || {};
-      if (cr.tipo === 'informe' && cr.fechaInforme) { x.fechaEnvio = cr.fechaInforme; x.fechaLimite = mas3(cr.fin || p.fechas[p.fechas.length - 1]); }
-      x._repetida = !!vistos[x.programacion]; vistos[x.programacion] = 1;
+      var p = progDe(x);
+      if (!p) return;
+      var cr = p.cierreRango || {}, fin = cr.fin || p.fechas[p.fechas.length - 1];
+      x._repetida = !!vistos[p._id]; vistos[p._id] = 1;
+      if (cr.tipo === 'informe' && cr.fechaInforme) { x._prog = p._id; x.fechaEnvio = cr.fechaInforme; x.fechaLimite = mas3(fin); return; }   /* el informe manda */
+      if (x.fechaEnvio) return;   /* registro antiguo con su acta: como antes */
+      if (cr.informeExigible === false || fin < '2026-11-05') return;   /* antes del 05-nov no se exigia informe: queda "Sin acta" como antes */
+      x._prog = p._id; x.fechaLimite = mas3(fin); x._pendiente = h <= x.fechaLimite;
     });
     var porSec = {}, porTema = {}, porMes = {};
     X.CAP.forEach(function (x) {
       var t = +x.total || ((+x.varones || 0) + (+x.mujeres || 0)), f = String(x.fechaEjecucion || '').slice(0, 10), sk = secTit(x.sector), mes = f.slice(0, 7), tema = String(x.tema || '—').trim();
       tot.total += t; tot.h += +x.varones || 0; tot.m += +x.mujeres || 0;
-      var acta = x._repetida ? 'mismaProg' : x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'fuera' : 'plazo') : 'sinActa'; tot[acta] = (tot[acta] || 0) + 1;
+      var acta = x._repetida ? 'mismaProg' : x._pendiente ? 'pendiente' : x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'fuera' : 'plazo') : 'sinActa'; tot[acta] = (tot[acta] || 0) + 1;
       var s = porSec[sk] || (porSec[sk] = { sector: sk, sups: {}, sesiones: 0, total: 0, h: 0, m: 0, plazo: 0, fuera: 0, sinActa: 0 }); s.sesiones++; s.total += t; s.h += +x.varones || 0; s.m += +x.mujeres || 0; s[acta] = (s[acta] || 0) + 1; if (x.supervisor) s.sups[x.supervisor] = 1;
       var tm = porTema[tema] || (porTema[tema] = { tema: tema, sesiones: 0, total: 0 }); tm.sesiones++; tm.total += t;
       var ms = porMes[mes] || (porMes[mes] = { mes: mes, sesiones: 0, total: 0 }); ms.sesiones++; ms.total += t;
@@ -124,7 +137,7 @@
       var rl = x._origen === 'rrll';   /* _ETI_SES_RRLL_V1 */
       return { fecha: fF(x.fechaEjecucion), sector: secTit(x.sector), sup: x.supervisor || '', tema: x.tema || '', h: +x.varones || 0, m: +x.mujeres || 0, total: +x.total || ((+x.varones || 0) + (+x.mujeres || 0)),
         reg: rl ? 'Sistema RR.LL. · escaneo' : 'Capacitaciones ETI',
-        acta: x.fechaEnvio ? (rl ? 'INF-SC-GH-03 · ' : '') + fF(x.fechaEnvio) : '—', plazo: x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'Fuera de plazo' : 'En plazo') : (rl ? 'Sin informe' : 'Sin acta') }; });
+        acta: x.fechaEnvio ? fF(x.fechaEnvio) : '—', plazo: x.fechaEnvio ? (x.fechaLimite && String(x.fechaEnvio).slice(0, 10) > String(x.fechaLimite).slice(0, 10) ? 'Fuera de plazo' : 'En plazo') : x._pendiente ? 'Pendiente' : x._prog ? 'Sin informe' : 'Sin acta' }; });
     var temas = Object.keys(porTema).map(function (k) { return porTema[k]; }).sort(function (a, b) { return b.total - a.total; });
     return { tot: tot, cumpl: cGen, sectores: sectores, temas: temas, meses: meses, reprog: reprog, sat: sat, sesiones: sesiones, rrllOk: X.rrllOk !== false };
   }
@@ -192,9 +205,9 @@
       [['Capacitador', R.sat.cap], ['Material', R.sat.mat], ['Contenido', R.sat.cont], ['Logística', R.sat.log], ['<b>General</b>', R.sat.gen]].filter(function (r) { return r[1] != null; }).map(function (r) { return [r[0], '<b>' + Math.round(r[1]) + '</b>']; }), ['left', 'right']) +
       '<p class="x-p">' + R.sat.n + ' respuestas anónimas por QR.</p>';
     x += h2('Detalle de sesiones registradas') + tabla(['Fecha', 'Sector', 'Supervisor', 'Registrado en', 'H', 'M', 'Total', 'Acta / informe', 'Plazo'],
-      R.sesiones.map(function (z) { return [z.fecha, esc(z.sector), esc(z.sup), esc(z.reg), z.h, z.m, '<b>' + z.total + '</b>', z.acta, est(z.plazo, z.plazo === 'En plazo' ? 'ok' : z.plazo === 'Sin acta' || z.plazo === 'Sin informe' ? 'info' : 'bad')]; }),
+      R.sesiones.map(function (z) { return [z.fecha, esc(z.sector), esc(z.sup), esc(z.reg), z.h, z.m, '<b>' + z.total + '</b>', z.acta, est(z.plazo, z.plazo === 'En plazo' ? 'ok' : z.plazo === 'Pendiente' ? 'med' : z.plazo === 'Sin acta' ? 'info' : 'bad')]; }),
       ['left', 'left', 'left', 'left', 'right', 'right', 'right', 'left', 'left']) +
-      '<p class="x-p"><b>Registrado en:</b> «Capacitaciones ETI» es el formulario del sistema ETI; «Sistema RR.LL. · escaneo» es la asistencia escaneada en el módulo Capacitaciones del Sistema RR.LL. con el tema ETI, asignada al sector por la programación del supervisor (la misma regla del cumplimiento). Si la programación ya tiene su registro en Capacitaciones ETI, sus escaneos no se suman de nuevo.</p>';
+      '<p class="x-p"><b>Registrado en:</b> «Capacitaciones ETI» es el formulario del sistema ETI; «Sistema RR.LL. · escaneo» es la asistencia escaneada en el módulo Capacitaciones del Sistema RR.LL. con el tema ETI, asignada al sector por la programación del supervisor (la misma regla del cumplimiento). Si la programación ya tiene su registro en Capacitaciones ETI, sus escaneos no se suman de nuevo. <b>Acta / informe:</b> fecha del Informe INF-SC-GH-03 que cerró la programación de la sesión; está en plazo si se emitió dentro de los 3 días hábiles siguientes al último día programado.</p>';
     x += h2('Conclusiones') + '<ul class="x-ul">' + K.lista.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
       h2('Acciones de mejora') + '<ul class="x-ul">' + K.acciones.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
     var firmas = alc.sector ? [{ nom: (R.sectores[0] && R.sectores[0].sups[0]) || 'Supervisor(a) de Gestión Humana', cargo: 'Supervisor(a) de Gestión Humana · ' + alc.sector }, COORD]
