@@ -14,7 +14,7 @@
   'use strict';
   if (window._INFORME_AUDITORIA_V1) return; window._INFORME_AUDITORIA_V1 = true;
   var $ = function (id) { return document.getElementById(id); };
-  var esAdmin = function () { try { return typeof SESSION !== 'undefined' && SESSION && SESSION.rol === 'admin'; } catch (e) { return false; } };
+  var esAdmin = function () { try { if (typeof SESSION !== 'undefined' && SESSION && SESSION.rol === 'admin') return true; return typeof window.etiMisVerTodo === 'function' && !!window.etiMisVerTodo(); } catch (e) { return false; } };   /* _AUD_CONSULTA_V1 (09-dic): tambien Lucia (solo lectura) */
   var hoyI = function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   var fF = function (f) { f = String(f || ''); return f.length >= 10 ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : f; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };

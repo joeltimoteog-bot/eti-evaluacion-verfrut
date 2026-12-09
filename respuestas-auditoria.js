@@ -22,7 +22,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
   function ses() { try { return JSON.parse(sessionStorage.getItem('eti_session') || 'null'); } catch (e) { return null; } }
-  function esAdm() { var s = ses(); return !!(s && s.rol === 'admin'); }
+  function esAdm() { var s = ses(); if (s && s.rol === 'admin') return true; try { return typeof window.etiMisVerTodo === 'function' && !!window.etiMisVerTodo(); } catch (e) { return false; } }   /* _AUD_CONSULTA_V1 (09-dic): tambien Lucia (solo lectura) */
   function fs() { try { return firebase.firestore(); } catch (e) { return null; } }
   function fF(iso) { return iso ? String(iso).split('-').reverse().join('/') : ''; }
   function hora(ts) { return ts ? new Date(ts).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : ''; }
