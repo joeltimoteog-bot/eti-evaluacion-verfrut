@@ -3556,6 +3556,20 @@ function presPayload(online){
           empresa:'', modulo:RL_MODULO_ETI, pagina:'evaluaciones-eti',
           online:!!online, ultimo_ping:{'.sv':'timestamp'}};
 }
+/* _VIVO_SB_V2 (10-dic-2026): el mismo latido tambien a Supabase (en paralelo a Firebase; Monitor en vivo sin Firebase).
+   Solo si cambia el estado o cada 2 min. Apagar: localStorage.rl_vivo_sb='off' */
+var _sbLatEti={firma:'',ult:0};
+function _sbLatidoEti(online){
+  try{
+    if(!SESSION||localStorage.getItem('rl_vivo_sb')==='off') return;
+    var tk=sessionStorage.getItem('eti_token')||sessionStorage.getItem('rl_token'); if(!tk) return;
+    var on=online!==false, f=String(on), ahora=Date.now();
+    if(f===_sbLatEti.firma&&ahora-_sbLatEti.ult<120000) return;
+    _sbLatEti.firma=f; _sbLatEti.ult=ahora;
+    fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/actividad/latido?forceFunctionRegion=sa-east-1',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},
+      body:JSON.stringify({nombre:SESSION.nom||SESSION.user,empresa:'',modulo:RL_MODULO_ETI,pagina:'evaluaciones-eti',online:on,sistema:'Evaluaciones ETI'})}).catch(function(){});
+  }catch(e){}
+}
 function marcarPresencia(online){
   if(!SESSION) return;
   try{
@@ -3563,6 +3577,7 @@ function marcarPresencia(online){
       method:'PUT', body:JSON.stringify(presPayload(online))
     }).catch(()=>{});
   }catch(e){}
+  _sbLatidoEti(online);   /* _VIVO_SB_V2 */
 }
 function iniciarPresencia(){
   if(!SESSION) return;
@@ -3582,6 +3597,7 @@ function iniciarPresencia(){
 function detenerPresencia(){
   clearInterval(_presTimer); _presTimer=null;
   if(!SESSION) return;
+  _sbLatEti.firma=''; _sbLatidoEti(false);   /* _VIVO_SB_V2 */
   try{
     fetch(RL_DB_URL+'/presencia/'+rlUkey(SESSION.user)+'.json',{
       method:'PATCH', body:JSON.stringify({online:false}), keepalive:true

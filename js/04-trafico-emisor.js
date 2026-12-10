@@ -28,6 +28,13 @@ window.RLTrafico = (function () {
         sis: String(o.sis || SIS).slice(0, 40), accion: String(o.accion || '').slice(0, 80), destino: String(o.destino || '').slice(0, 40),
         detalle: String(o.detalle || '').slice(0, 160), tipo: String(o.tipo || 'ok').slice(0, 12) };
       fetch(DB + '/trafico/' + id + '.json', { method: 'PUT', body: JSON.stringify(body), keepalive: true }).catch(function () {});
+      /* _VIVO_SB_V2 (10-dic-2026): el mismo evento tambien a Supabase (en paralelo). Apagar: localStorage.rl_vivo_sb='off' */
+      try {
+        var tk = sessionStorage.getItem('eti_token') || sessionStorage.getItem('rl_token');
+        if (tk && localStorage.getItem('rl_vivo_sb') !== 'off')
+          fetch('https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/actividad/trafico?forceFunctionRegion=sa-east-1', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk },
+            body: JSON.stringify({ nombre: body.n, rol: body.rol, sistema: body.sis, accion: body.accion, destino: body.destino, detalle: body.detalle, tipo: body.tipo }) }).catch(function () {});
+      } catch (eS) {}
     } catch (e) {}
   }
   return { emit: emit, setSistema: function (s) { SIS = s; }, user: user, DB: DB };
