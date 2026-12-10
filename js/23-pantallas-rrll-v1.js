@@ -49,7 +49,11 @@
     s.forEach(function (q) { Array.prototype.forEach.call(document.querySelectorAll(q), function (b) { if (b.classList.contains('on') || /\bbpri\b/.test(b.className)) activo = b; }); });
     if (!activo) return;
     var otra = Array.prototype.filter.call(nav.querySelectorAll('button'), function (b) { return visible(b) && !b.classList.contains('es-sec') && s.every(function (q) { return !b.matches(q.replace('#es-nav ', '')); }); })[0];
-    if (otra) { try { otra.click(); } catch (e) {} }
+    if (otra) {
+      /* _EV_PANTALLAS_AVISO_V1 (10-dic-2026): antes se volvia al inicio sin decir nada; ahora se explica por que */
+      try { var nom = (activo.innerText || '').replace(/\s+/g, ' ').trim(); if (typeof toast === 'function') toast('🔒 No tienes acceso a ' + (nom || 'esa pantalla') + '. Pídelo a Coordinación RR.LL. (Acceso a Módulos).', 'e'); } catch (eA) {}
+      try { otra.click(); } catch (e) {}
+    }
   }
   /* los Accesos internos tambien respetan las casillas (botones que se arman despues) */
   function envolver() {
