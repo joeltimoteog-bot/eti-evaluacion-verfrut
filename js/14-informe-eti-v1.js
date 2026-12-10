@@ -255,10 +255,30 @@
         return '<tr><td>' + esc(fF(String(r.creado || '').slice(0, 10))) + '</td><td>' + esc(r.sup) + '</td><td>' + esc(r.sector) + '</td><td>' + esc((r.fechasEval || []).map(fF).join(', ')) + '</td>' +
           '<td>' + esc(r.n) + ' (' + esc((r.v || {}).h || '—') + '/' + esc((r.v || {}).m || '—') + ')</td><td>' + (((r.prom || 0) * 100).toFixed(1)) + ' %</td><td>' + (r.fotos || []).length + '</td>' +
           '<td><span class="inf-pill">v' + (r.version || 1) + '</span></td><td style="white-space:nowrap">' +
-          '<a class="btn bout bsm" href="' + esc(r.docx) + '" target="_blank" rel="noopener">⬇️ Word</a> <a class="btn bout bsm" href="' + esc(correoHref(r)) + '">✉️</a>' +
+          '<button class="btn bpri bsm" data-v="' + i + '">📄 Ver</button> <a class="btn bout bsm" href="' + esc(r.docx) + '" target="_blank" rel="noopener">⬇️ Word</a> <a class="btn bout bsm" href="' + esc(correoHref(r)) + '">✉️</a>' +
           (esEditor() ? ' <button class="btn bpri bsm" data-i="' + i + '">✏️ Corregir</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     Array.prototype.forEach.call(m.querySelectorAll('button[data-i]'), function (b) { b.onclick = function () { m.remove(); corregir(L[+b.getAttribute('data-i')]); }; });
+    Array.prototype.forEach.call(m.querySelectorAll('button[data-v]'), function (b) { b.onclick = function () { verInforme(L[+b.getAttribute('data-v')]); }; });  /* _EV_VER_INFORME_V1 */
+  }
+  /* _EV_VER_INFORME_V1 (10-dic-2026, decision de Joel): ver en pantalla un informe YA EMITIDO (datos, resultado y fotos),
+     sin descargar el Word. Quien lo ve: lo mismo que la lista (cada supervisor los suyos; Joel, Lucia y administradores todos). */
+  function verInforme(r) {
+    var v = r.v || {};
+    var dato = function (k, x) { return '<div><small style="color:#64748B">' + k + '</small><br><b>' + esc(x == null || x === '' ? '—' : x) + '</b></div>'; };
+    var fotos = (r.fotos || []).map(function (f, i) { return '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Abrir foto ' + (i + 1) + '"><img src="' + esc(f.url) + '" alt="Foto ' + (i + 1) + ' del informe" loading="lazy" style="width:100%;height:130px;object-fit:cover;border-radius:8px;border:1px solid #E2E8F0"></a>'; }).join('');
+    var m = modal('<div class="inf-hd"><div><b>📄 Informe Check List ETI · INF-SC-GH-03</b><small>' + esc(r.sup) + ' · ' + esc(r.sector) + ' · versión ' + (r.version || 1) + '</small></div><button class="btn bout bsm" id="inf-vx" aria-label="Cerrar">✕</button></div>' +
+      '<div class="inf-bd"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem;font-size:.86rem">' +
+      dato('Empresa', r.emp) + dato('Supervisor', r.sup) + dato('Sector', r.sector) + dato('Fecha(s) de evaluación', (r.fechasEval || []).map(fF).join(', ')) +
+      dato('Evaluados (H/M)', (r.n == null ? '—' : r.n) + ' (' + (v.h || '—') + '/' + (v.m || '—') + ')') + dato('Promedio', ((r.prom || 0) * 100).toFixed(1) + ' %') +
+      dato('Duración', v.dur) + dato('Responsable', v.resp) + dato('Fecha del informe', fF(r.fechaInforme)) + dato('Emitido por', r.nomUsuario || r.usuario) + '</div>' +
+      (v.conc ? '<div style="margin-top:.7rem"><b>Conclusiones</b><p style="margin:.3rem 0 0;white-space:pre-wrap">' + esc(v.conc) + '</p></div>' : '') +
+      '<div style="margin-top:.8rem"><b>Fotos (' + (r.fotos || []).length + ')</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem;margin-top:.4rem">' + (fotos || '<span style="color:#64748B">Sin fotos</span>') + '</div></div></div>' +
+      '<div class="inf-ft"><a class="btn bpri" href="' + esc(r.docx) + '" target="_blank" rel="noopener">⬇️ Descargar Word</a><a class="btn bout" href="' + esc(correoHref(r)) + '">✉️ Correo</a>' +
+      (esEditor() ? '<button class="btn bout" id="inf-vc">✏️ Corregir</button>' : '') + '<button class="btn bout" id="inf-vcerrar">Cerrar</button></div>', true);
+    var cerrar = function () { m.remove(); };
+    m.querySelector('#inf-vx').onclick = cerrar; m.querySelector('#inf-vcerrar').onclick = cerrar;
+    var bc = m.querySelector('#inf-vc'); if (bc) bc.onclick = function () { Array.prototype.forEach.call(document.querySelectorAll('.inf-ov'), function (x) { x.remove(); }); corregir(r); };
   }
 
   /* ── 5) corregir un informe (Joel Timoteo · Lucia Castillo · administradores) ── */
@@ -355,7 +375,7 @@
     if (ref && ref.nextSibling) nav.insertBefore(b, ref.nextSibling); else nav.appendChild(b);
   }
 
-  window.etiInformeFotos = { completar: completar, guardar: guardar, panel: panel, corregir: corregir, version: 1 };
+  window.etiInformeFotos = { completar: completar, guardar: guardar, panel: panel, corregir: corregir, ver: verInforme, version: 2 };
   function iniciar() { engancharAviso(); menu(); }
   setInterval(iniciar, 1500); setTimeout(iniciar, 300);
   try { console.log('[_INFORME_ETI_V1] listo'); } catch (e) {}
