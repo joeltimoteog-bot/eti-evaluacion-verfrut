@@ -85,8 +85,8 @@
     var titulo = (P.tipo === 'anio' ? 'INFORME ANUAL DE EVALUACIONES ETI · CIERRE DE AÑO' : P.tipo === 'ciclo' ? 'INFORME DE EVALUACIONES ETI POR CICLO' : 'INFORME MENSUAL DE EVALUACIONES ETI') + ' (CHECK LIST)' + (alc.sector ? ' · SECTOR ' + String(alc.sector).toUpperCase() : '');
     var aprS = ev.sectores.filter(function (z) { return z.aprueba; }).length;
     var cards = [['Resultado general', pc(ev.prom), ev.prom == null ? 'sin evaluaciones' : (ev.aprueba ? 'Aprueba' : 'No aprueba') + ' · meta 70 %', colP(ev.prom)[1]],
-      ['Trabajadores evaluados', String(ev.n), 'QR ' + R.qr + ' · manual ' + R.man, '#0b2a6f'],
-      ['Check list aplicados', String(R.anexo.length), ev.rutas.length + ' rutas evaluadas', '#0b2a6f'],
+      ['Trabajadores evaluados', String(ev.n), 'en ' + ev.rutas.length + ' rutas · QR ' + R.qr + ' · manual ' + R.man, '#0b2a6f'],   /* _INF_TEXTOS_V1 (16-dic-2026): personas, rutas y sesiones sin confundir */
+      ['Sesiones de evaluación', String(R.anexo.length), 'QR: una por día y ruta · manual: una por registro de ruta', '#0b2a6f'],
       ['Rutas observadas', String(R.rutasObs), 'con algún tema bajo 70 %', R.rutasObs ? '#b45309' : '#15803d'],
       ['Alertas de reforzamiento', String(R.alertas.length), R.abiertas + ' por cerrar · ' + (R.alertas.length - R.abiertas) + ' superadas', R.abiertas ? '#b91c1c' : '#15803d'],
       alc.sector ? ['Evaluados aprobados', pc(R.aprPct), 'resultado individual ≥ 70 % (donde hay detalle)', R.aprPct == null ? '#64748b' : colP(R.aprPct)[1]] : ['Sectores que aprueban', aprS + ' de ' + ev.sectores.length, 'resultado del sector ≥ 70 %', '#0b2a6f']];
@@ -172,7 +172,7 @@
     if (!ULT || !window.XLSX) { aviso('No se pudo cargar el Excel', 'e'); return; }
     var R = ULT.R, T = R.ev.temas, wb = XLSX.utils.book_new(), hoja = function (n, f) { XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(f), n); }, p = function (x) { return x == null ? '' : Math.round(x * 1000) / 10; };
     hoja('Resumen', [['Informe de Evaluaciones ETI'], ['Periodo', ULT.P.nom], ['Desde', fF(ULT.P.desde)], ['Hasta', fF(ULT.P.hasta)], ['Alcance', ULT.alc.sector || ULT.alc.emp || 'General'],
-      ['Evaluados', R.ev.n], ['Por QR', R.qr], ['Manual', R.man], ['Check list aplicados', R.anexo.length], ['Resultado general %', p(R.ev.prom)], ['Rutas observadas', R.rutasObs], ['Alertas', R.alertas.length], ['Por cerrar', R.abiertas], ['Emitido', fF(hoy())]]);
+      ['Evaluados', R.ev.n], ['Por QR', R.qr], ['Manual', R.man], ['Sesiones de evaluación', R.anexo.length], ['Rutas evaluadas', R.ev.rutas.length], ['Resultado general %', p(R.ev.prom)], ['Rutas observadas', R.rutasObs], ['Alertas', R.alertas.length], ['Por cerrar', R.abiertas], ['Emitido', fF(hoy())]]);
     hoja('Temas', [['Tema', 'Evaluados', 'Resultado %']].concat(T.map(function (t) { return [t.nom, t.n, p(t.pct)]; })));
     hoja('Sectores', [['Sector', 'Evaluados'].concat(T.map(function (t) { return t.nom + ' %'; })).concat(['General %', 'Aprueba'])].concat(R.ev.sectores.map(function (z) { return [z.sector, R.nSec[z.sector] || ''].concat(T.map(function (t) { return p(z.temas[t.id]); })).concat([p(z.prom), z.aprueba ? 'Sí' : 'No']); })));
     hoja('Rutas', [['Sector', 'Ruta', 'Código', 'Evaluados'].concat(T.map(function (t) { return t.nom + ' %'; })).concat(['General %'])].concat(R.ev.rutas.map(function (r) { return [r.sector, r.ruta, r.cod, r.n].concat(T.map(function (t) { return p(r.temas[t.id]); })).concat([p(r.prom)]); })));

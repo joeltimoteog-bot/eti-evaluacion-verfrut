@@ -11,6 +11,7 @@
    Solo lee Firebase. No guarda nada.
    ═════════════════════════════════════════════════════════════════════════ */
 (function () {
+  function qrPrueba(x) { return String((x && x.fecha) || '') < '2026-10-15' || /GESTI[OÓ]N HUMANA/i.test(String((x && x.ruta) || '')); }   /* _QR_PRUEBA_V1 (16-dic-2026): QR de prueba (antes del 15-oct-2026 o ruta Gestion Humana) no entran a los informes */
   'use strict';
   if (window._INFORME_AUDITORIA_V1) return; window._INFORME_AUDITORIA_V1 = true;
   var $ = function (id) { return document.getElementById(id); };
@@ -46,7 +47,7 @@
     if (o.qr) {
       var qq = await f.collection('respuestas_qr').where('fecha', '>=', o.desde).where('fecha', '<=', o.hasta).get();
       var G = new Map();
-      qq.docs.forEach(function (d) { var x = d.data(); if (o.emp && x.emp !== o.emp) return;
+      qq.docs.forEach(function (d) { var x = d.data(); if (o.emp && x.emp !== o.emp) return; if (qrPrueba(x)) return;
         var k = [x.fecha, x.emp, x.sup, x.sector, x.tipo === 'empleado' ? 'empleado' : 'obrero', String(x.ruta || '').toUpperCase().trim(), String(x.cod || '').toUpperCase().trim()].join('|');
         var g = G.get(k); if (!g) { g = { mod: 'QR', fecha: x.fecha, emp: x.emp || '', sup: x.sup || '', sector: x.sector || '—', tipo: x.tipo === 'empleado' ? 'empleado' : 'obrero', nom: String(x.ruta || '—').toUpperCase().trim(), cod: String(x.cod || '').toUpperCase().trim(), n: 0, sr: 0, st: T.map(function () { return 0; }), reg: x.supQR || x.sup || '', dest: '', mot: '', nota: '' }; G.set(k, g); }
         g.n++; g.sr += (+x.resultado || 0) * 100; (x.secs || []).forEach(function (s) { var i = idxTema(T, s); if (i >= 0) g.st[i] += (+s.pct || 0) * 100; });
@@ -114,7 +115,7 @@
     var add = function (x, n) { if (o.emp && x.emp !== o.emp) return; var k = (x.sup || '—') + '|' + (x.sector || '—'); var g = G.get(k) || { sup: x.sup || '—', sector: x.sector || '—', rutas: 0, n: 0, fechas: new Set() }; g.rutas++; g.n += n; g.fechas.add(x.fecha); G.set(k, g); };
     var qm = await f.collection(COL_EVAL).where('fecha', '>=', o.desde).where('fecha', '<=', o.hasta).get();
     qm.docs.forEach(function (d) { var x = d.data(); if (x.modalidad === 'QR') return; (x.rutas || []).forEach(function (r) { add(x, +r.ne || 1); }); });
-    if (o.qr) { var qq = await f.collection('respuestas_qr').where('fecha', '>=', o.desde).where('fecha', '<=', o.hasta).get(); qq.docs.forEach(function (d) { add(d.data(), 1); }); }
+    if (o.qr) { var qq = await f.collection('respuestas_qr').where('fecha', '>=', o.desde).where('fecha', '<=', o.hasta).get(); qq.docs.forEach(function (d) { var x = d.data(); if (!qrPrueba(x)) add(x, 1); }); }
     return [...G.values()].sort(function (a, b) { return a.sup.localeCompare(b.sup, 'es') || a.sector.localeCompare(b.sector, 'es'); });
   }
 
@@ -146,7 +147,7 @@
     qm.docs.forEach(function (d) { var x = d.data(); if (x.modalidad === 'QR' || (o.emp && x.emp !== o.emp)) return; var c = celda(x.sector || '—'), z = w0(c, semISO(x.fecha));
       (x.rutas || []).forEach(function (r) { var ne = +r.ne || 1; z.n += ne; z.sr += (+r.resGrupo || 0) * ne; }); z.sups[x.sup || '—'] = 1; z.mods.Manual = 1; });
     var qq = await f.collection('respuestas_qr').where('fecha', '>=', o.desde).where('fecha', '<=', o.hasta).get();
-    qq.docs.forEach(function (d) { var x = d.data(); if (o.emp && x.emp !== o.emp) return; if (/GESTI[OÓ]N HUMANA/i.test(x.ruta || '')) return;   /* respuestas de prueba del área */
+    qq.docs.forEach(function (d) { var x = d.data(); if (o.emp && x.emp !== o.emp) return; if (qrPrueba(x)) return;   /* respuestas de prueba del área (_QR_PRUEBA_V1: tambien las anteriores al 15-oct-2026) */
       var c = celda(x.sector || '—'), z = w0(c, semISO(x.fecha)); z.n++; z.sr += (+x.resultado || 0); z.sups[x.sup || '—'] = 1; z.mods.QR = 1; });
     try {
       var pq = await f.collection('programaciones_eti').get();

@@ -47,10 +47,11 @@
   function verif(t) { var h = 2166136261 >>> 0; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } var x = ('00000000' + h.toString(16).toUpperCase()).slice(-8); return x.slice(0, 4) + '-' + x.slice(4); }
 
   /* ── 1) carga de datos del ciclo ── */
+  function qrPrueba(x) { return String((x && x.fecha) || '') < '2026-10-15' || /GESTI[OÓ]N HUMANA/i.test(String((x && x.ruta) || '')); }   /* _QR_PRUEBA_V1 (16-dic-2026): QR de prueba (antes del 15-oct-2026 o ruta Gestion Humana) no entran a los informes */
   async function evaluaciones(c, user) {
     var f = [['fecha', '>=', c.desde], ['fecha', '<=', c.hasta]], w = function (k) { return user ? f.concat([[k, '==', user]]) : f; };
     var R = await Promise.all([consultar('respuestas_qr', w('usuarioSup')), consultar('evaluaciones_conocimiento', w('usuario'))]), out = [];
-    R[0].forEach(function (x) { var r = +x.resultado || 0;
+    R[0].forEach(function (x) { if (qrPrueba(x)) return; var r = +x.resultado || 0;
       out.push({ fecha: x.fecha, emp: empDe(x.sector, x.emp), sup: x.sup || '', user: x.usuarioSup || '', sector: x.sector || '', ruta: U(x.ruta), cod: U(x.cod), n: 1, res: r, apr: r >= MIN ? 1 : 0, mod: 'QR',
         secs: (x.secs || []).map(function (s) { return { id: s.id || U(s.nom), nom: s.nom, pct: +s.pct || 0 }; }) }); });
     R[1].forEach(function (x) { if (x.modalidad === 'QR') return;
