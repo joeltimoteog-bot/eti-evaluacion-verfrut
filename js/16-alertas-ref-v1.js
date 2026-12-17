@@ -15,6 +15,9 @@
   if (window.etiAlertasRef) return;
   var API = 'https://exdjzbfinppzatjyimxn.supabase.co/functions/v1/api/', REG = '?forceFunctionRegion=sa-east-1';
   var EDITORES = ['jtimoteo', 'lcastillo'], MIN = 0.70, VIGILAR = 0.80, MUESTRA = 5;
+  /* _REF_AREA_V1 (16-dic-2026, decision de Joel): con quien coordina el supervisor el reforzamiento de cada tema */
+  var AREA_TEMA = { sst: 'Seguridad', sus: 'Sustentabilidad y Certificaciones', bie: 'Gestión Humana', leg: 'Gestión Humana', eti: 'Gestión Humana', med: 'Gestión Humana' };
+  function areaDe(id, nom) { if (AREA_TEMA[id]) return AREA_TEMA[id]; var t = U(nom); return /SEGURIDAD|SST/.test(t) ? 'Seguridad' : /SUSTENTAB/.test(t) ? 'Sustentabilidad y Certificaciones' : 'Gestión Humana'; }
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
@@ -89,7 +92,7 @@
         var a = avg(antes) || avg(t.ev), d = avg(desp); r.res[id] = a;
         if (a && a.pct < MIN) {
           var estado = !seg ? 'pendiente' : d ? (d.pct >= MIN ? 'superada' : 'reevaluar') : 'reforzado';
-          A.push({ id: idAlerta(ciclo, r.k, id), ciclo: ciclo, emp: r.emp, sector: r.sector, ruta: r.ruta, cod: r.cod, tema: t.nom, temaId: id, pct: a.pct, n: a.n, sup: r.sup, user: r.user,
+          A.push({ id: idAlerta(ciclo, r.k, id), ciclo: ciclo, emp: r.emp, sector: r.sector, ruta: r.ruta, cod: r.cod, tema: t.nom, temaId: id, area: areaDe(id, t.nom), pct: a.pct, n: a.n, sup: r.sup, user: r.user,
             seg: seg, post: d, estado: estado, chica: a.n < MUESTRA });
         }
       });
@@ -208,7 +211,7 @@
       '<div style="overflow-x:auto"><table class="alr-t"><thead><tr><th>Sector</th><th>Ruta</th><th>Tema</th><th>%</th><th>Evaluados</th>' + (esEditor() ? '<th>Supervisor</th>' : '') + '<th>Estado</th><th></th></tr></thead><tbody>' +
       A.map(function (a, i) {
         var c = col(a.pct), es = EST[a.estado];
-        return '<tr><td>' + esc(a.sector) + '<br><small style="color:#64748B">' + esc(a.emp) + '</small></td><td><b>' + esc(a.ruta || '—') + '</b>' + (a.cod ? '<br><small style="color:#64748B">Cód. ' + esc(a.cod) + '</small>' : '') + '</td><td>' + esc(a.tema) + '</td>' +
+        return '<tr><td>' + esc(a.sector) + '<br><small style="color:#64748B">' + esc(a.emp) + '</small></td><td><b>' + esc(a.ruta || '—') + '</b>' + (a.cod ? '<br><small style="color:#64748B">Cód. ' + esc(a.cod) + '</small>' : '') + '</td><td>' + esc(a.tema) + '<br><small style="color:#0a2463;font-weight:700">🤝 Coordinar con: ' + esc(a.area || 'Gestión Humana') + '</small></td>' +
           '<td><span class="alr-pill" style="background:' + c[0] + ';color:' + c[1] + '">' + P(a.pct) + '</span></td><td>' + a.n + (a.chica ? ' <span title="Menos de ' + MUESTRA + ' evaluados: tómalo con cuidado" style="color:#B45309">⚠️ muestra pequeña</span>' : '') + '</td>' +
           (esEditor() ? '<td>' + esc(a.sup) + '</td>' : '') +
           '<td><span class="alr-pill" style="background:' + es[1] + ';color:' + es[2] + '">' + es[0] + '</span>' + (a.seg ? '<br><small style="color:#64748B">Reforzado ' + esc(fF(a.seg.fechaRef)) + ' · ' + esc(a.seg.modalidad || '') + '</small>' : '') + (a.post ? '<br><small style="color:#64748B">Re-evaluación: ' + P(a.post.pct) + ' (' + a.post.n + ')</small>' : '') + '</td>' +
@@ -289,7 +292,7 @@
   }
   function excel() {
     if (!EST_DATOS || !window.XLSX) return;
-    var F = filtradas().map(function (a) { return { Ciclo: EST_DATOS.ciclo.nom, Empresa: a.emp, Sector: a.sector, Ruta: a.ruta, Codigo: a.cod, Tema: a.tema, 'Porcentaje': Math.round(a.pct * 1000) / 10, Evaluados: a.n, 'Muestra pequeña': a.chica ? 'Sí' : '',
+    var F = filtradas().map(function (a) { return { Ciclo: EST_DATOS.ciclo.nom, Empresa: a.emp, Sector: a.sector, Ruta: a.ruta, Codigo: a.cod, Tema: a.tema, 'Coordinar con': a.area || '', 'Porcentaje': Math.round(a.pct * 1000) / 10, Evaluados: a.n, 'Muestra pequeña': a.chica ? 'Sí' : '',
       Supervisor: a.sup, Estado: EST[a.estado][0].replace(/^\S+\s/, ''), 'Fecha reforzamiento': a.seg ? a.seg.fechaRef : '', Modalidad: a.seg ? a.seg.modalidad : '', Nota: a.seg ? a.seg.nota : '', 'Re-evaluación %': a.post ? Math.round(a.post.pct * 1000) / 10 : '' }; });
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(F), 'Alertas'); XLSX.writeFile(wb, 'Alertas_reforzamiento_' + EST_DATOS.ciclo.id + '.xlsx');
   }
@@ -306,7 +309,11 @@
     if (avisado || !ses() || !token()) return; avisado = true;
     try {
       var c = cicloActual(), D = await datosCiclo(c), n = contador(D);
-      if (n && !esEditor()) aviso('🚨 Tienes ' + n + ' alerta' + (n === 1 ? '' : 's') + ' de reforzamiento en tus rutas (' + c.nom + '). Revisa el menú "Alertas de reforzamiento".', 'e');
+      if (n && !esEditor()) {   /* _REF_AREA_V1: el aviso dice que ruta, que tema y con quien coordinar */
+        var P0 = D.alertas.filter(function (a) { return a.estado === 'pendiente' || a.estado === 'reevaluar'; });
+        var det = P0.slice(0, 3).map(function (a) { return 'ruta ' + (a.ruta || a.cod) + ' · ' + a.tema + ' → coordinar con ' + (a.area || 'Gestión Humana'); }).join(' | ');
+        aviso('🚨 Debido a la evaluación ETI se activa el reforzamiento (' + c.nom + '): ' + det + (P0.length > 3 ? ' (y ' + (P0.length - 3) + ' más)' : '') + '. Revisa el menú "Alertas de reforzamiento".', 'e');
+      }
     } catch (e) { avisado = false; }
   }
   function menu() {
