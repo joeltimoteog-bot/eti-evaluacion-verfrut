@@ -138,7 +138,7 @@
   window.progEtiSB = {
     version: 1,
     listar: function () { if (!usable()) return Promise.resolve(null); return leer().then(function (f) { return f.map(function (x) { return Object.assign({}, x.datos || {}, { id: String(x.id) }); }); }, function (e) { est.ultimoError = e.message; return null; }); },
-    estado: function () { return Object.assign({ motor: apagado() ? 'firestore' : (token() ? 'supabase' : 'firestore (sin sesion)'), escuchas: escuchas.length }, est); },
+    estado: function () { return Object.assign({}, est, { motor: apagado() ? 'firestore' : (token() ? 'supabase' : 'firestore (sin sesion)'), escuchas: escuchas.length }); },
     _usoFirestore: usoFirestore
   };
 })();
