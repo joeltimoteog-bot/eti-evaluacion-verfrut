@@ -332,7 +332,7 @@ const FB_CONFIG={
   appId:"1:209614676744:web:23b4b1cd8c18b77e9742bd"
 };
 let fbdb=null;
-try{ firebase.initializeApp(FB_CONFIG); fbdb=firebase.firestore(); }
+try{ firebase.initializeApp(FB_CONFIG); fbdb=firebase.firestore(); if(window.etiFsPuente) fbdb=etiFsPuente(fbdb); }   /* _EV_FS_SB_V1 (20-dic-2026): todas las colecciones por Supabase, Firestore de respaldo */
 catch(e){ console.error('Firebase no disponible:',e); }
 const COL_EVAL='evaluaciones_conocimiento';
 const COL_PROG_EV='programaciones_eval';
