@@ -150,7 +150,7 @@
     qq.docs.forEach(function (d) { var x = d.data(); if (o.emp && x.emp !== o.emp) return; if (qrPrueba(x)) return;   /* respuestas de prueba del área (_QR_PRUEBA_V1: tambien las anteriores al 15-oct-2026) */
       var c = celda(x.sector || '—'), z = w0(c, semISO(x.fecha)); z.n++; z.sr += (+x.resultado || 0); z.sups[x.sup || '—'] = 1; z.mods.QR = 1; });
     try {
-      var pq = await f.collection('programaciones_eti').get();
+      var pq = await (window.progEtiCol ? progEtiCol(f) : f.collection('programaciones_eti')).get();   /* _PROG_ETI_SB_V1 */
       pq.docs.forEach(function (d) { var x = d.data(); if (!/CHECK/i.test(x.tema || '')) return; if (o.emp && x.empresa && o.emp.toUpperCase().indexOf(String(x.empresa).toUpperCase()) < 0) return;
         var ws = (x.semanas && x.semanas.length) ? x.semanas : (x.fechas || []).filter(function (fe) { return fe >= o.desde && fe <= o.hasta; }).map(semISO);
         if (x.anio && +x.anio !== anio) return;

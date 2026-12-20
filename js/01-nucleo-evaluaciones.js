@@ -382,7 +382,7 @@ function escucharNube(){
     // Sistema ETI (Capacitaciones) en la colección programaciones_eti. Antes este
     // sistema solo leía programaciones_eval (vacía) y no las veía. Ahora se
     // escuchan también y se normalizan al mismo formato.
-    fbdb.collection('programaciones_eti').onSnapshot(snap=>{
+    (window.progEtiCol ? progEtiCol(fbdb) : fbdb.collection('programaciones_eti')).onSnapshot(snap=>{   /* _PROG_ETI_SB_V1: Supabase (Firestore de respaldo) */
       _progsEtiChk=snap.docs
         .map(d=>({id:d.id,...d.data()}))
         .filter(p=>String(p.tema||'').toUpperCase().indexOf('CHECKLIST')>=0)
@@ -4089,7 +4089,7 @@ function crearChatUI(){
   function fmtD(iso){try{return new Date(iso+'T12:00:00').toLocaleDateString('es-PE',{day:'2-digit',month:'short'});}catch(e){return iso||'';}}
 
   function cargarCaps(u){
-    return Promise.all([fsGet('usuarios_eti')['catch'](function(){return[];}),fsGet('programaciones_eti')['catch'](function(){return[];})])
+    return Promise.all([fsGet('usuarios_eti')['catch'](function(){return[];}),((window.progEtiSB?progEtiSB.listar():Promise.resolve(null)).then(function(l){return l||fsGet('programaciones_eti');}))['catch'](function(){return[];})])
       .then(function(res){
         var cuentas=res[0],progs=res[1],hoy=hoyISO(),lista=[];
         var cta=cuentas.find(function(c){return String(c.usuario||'').toLowerCase()===String(u.usuario).toLowerCase();});

@@ -67,7 +67,7 @@
   var TIPOS_P = [['cap', 'Capacitación ETI', /CAPACITACI/i], ['chk', 'Check List', /CHECKLIST/i], ['ref', 'Reforzamiento', /REFORZ/i]];
   async function progsCiclo(c) {
     var L = [];
-    try { if (typeof fbdb !== 'undefined' && fbdb) { var q = await fbdb.collection('programaciones_eti').get(); L = q.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); } } catch (e) { L = []; }
+    try { if (typeof fbdb !== 'undefined' && fbdb) { var q = await (window.progEtiCol ? progEtiCol(fbdb) : fbdb.collection('programaciones_eti')).get();   /* _PROG_ETI_SB_V1 */ L = q.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); } } catch (e) { L = []; }
     if (!L.length) { try { L = await consultar('programaciones_eti', []); } catch (e) { L = []; } }
     return L.map(function (x) { x.fechas = (Array.isArray(x.fechas) && x.fechas.length ? x.fechas.slice() : [x.fechaProgramada, x.fechaFin || x.fechaProgramada].filter(Boolean)).sort(); return x; })
       .filter(function (x) { return x.fechas.some(function (f) { return f >= c.desde && f <= c.hasta; }); });

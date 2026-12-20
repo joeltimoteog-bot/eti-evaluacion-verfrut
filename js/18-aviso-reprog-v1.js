@@ -28,7 +28,7 @@
   function iniciar() {
     var s = ses(), d = db(); if (hecho || !s || !d || s.rol === 'admin') return; hecho = true;
     try {
-      unsub = d.collection('programaciones_eti').where('tema', '==', 'EVALUACIONES DE CHECKLIST').onSnapshot(function (snap) {
+      unsub = (window.progEtiCol ? progEtiCol(d) : d.collection('programaciones_eti')).where('tema', '==', 'EVALUACIONES DE CHECKLIST').onSnapshot(function (snap) {
         var L = []; snap.docs.forEach(function (x) { var p = x.data(); p.id = x.id; var u = sinVer(p); if (u && mio(p, s)) L.push({ p: p, u: u }); });
         pintar(L);
       }, function () {});
@@ -43,7 +43,7 @@
           '<br><span style="color:#7C2D12">Motivo: ' + esc(u.motivo || '—') + (u.detalle ? ' — ' + esc(u.detalle) : '') + '</span>' +
           '<div style="text-align:right;margin-top:4px"><button data-id="' + esc(p.id) + '" data-f="' + esc(u.fecha) + '" style="border:0;background:#0E2A5C;color:#fff;border-radius:9px;padding:7px 12px;font-weight:800;cursor:pointer">✔ Entendido</button></div></div>'; }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('button[data-id]'), function (b) {
-      b.onclick = function () { b.disabled = true; db().collection('programaciones_eti').doc(b.getAttribute('data-id')).update({ reprogVistoEn: b.getAttribute('data-f') }).catch(function () { b.disabled = false; }); };
+      b.onclick = function () { b.disabled = true; (window.progEtiCol ? progEtiCol(db()) : db().collection('programaciones_eti')).doc(b.getAttribute('data-id')).update({ reprogVistoEn: b.getAttribute('data-f') }).catch(function () { b.disabled = false; }); };
     });
   }
   window.etiAvisoReprog = { sinVer: sinVer, version: 1 };

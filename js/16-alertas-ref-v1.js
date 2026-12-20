@@ -111,7 +111,7 @@
   var PROGS_REF = [];
   async function cargarProgsRef() {
     var db = fsdb(); if (!db) { PROGS_REF = []; return; }
-    try { var q = await db.collection('programaciones_eti').where('tema', '==', 'REFORZAMIENTO').get();
+    try { var q = await (window.progEtiCol ? progEtiCol(db) : db.collection('programaciones_eti')).where('tema', '==', 'REFORZAMIENTO').get();   /* _PROG_ETI_SB_V1 */
       PROGS_REF = q.docs.map(function (d) { var x = d.data(); x.id = d.id; x.fechas = (Array.isArray(x.fechas) && x.fechas.length ? x.fechas.slice() : [x.fechaProgramada, x.fechaFin || x.fechaProgramada].filter(Boolean)).sort(); return x; });
     } catch (e) { PROGS_REF = []; }
   }
@@ -128,7 +128,7 @@
     if (ej.indexOf(fecha) < 0) ej.push(p.fechas.indexOf(fecha) >= 0 ? fecha : (pend[0] || fecha));
     var falta = p.fechas.filter(function (f) { return ej.indexOf(f) < 0; }), cambios = { fechasEjecutadas: ej.sort(), estado: falta.length ? 'pendiente' : 'ejecutada', ejecutadoDesde: 'Alertas de reforzamiento (Evaluación ETI)' };
     if (!falta.length) cambios.ejecutadaEn = new Date().toISOString();
-    await db.collection('programaciones_eti').doc(p.id).update(cambios); Object.assign(p, cambios); return p.id;
+    await (window.progEtiCol ? progEtiCol(db) : db.collection('programaciones_eti')).doc(p.id).update(cambios);   /* _PROG_ETI_SB_V1 */ Object.assign(p, cambios); return p.id;
   }
   /* ── estilos y ventana ── */
   function css() {
@@ -246,7 +246,7 @@
       b.disabled = true; b.textContent = '⏳';
       var semana = function (iso) { var d = new Date(iso + 'T12:00:00'), y = d.getFullYear(), j = new Date(y, 0, 1); while (j.getDay() !== 1) j.setDate(j.getDate() + 1); return Math.floor((d - j) / 604800000) + 1; };
       try {
-        await db.collection('programaciones_eti').add({ supervisor: a.sup, sector: a.sector, tema: 'REFORZAMIENTO', fechaProgramada: f[0], fechaFin: f[f.length - 1], fechas: f, diasDesignados: f.length,
+        await (window.progEtiCol ? progEtiCol(db) : db.collection('programaciones_eti')).add({   /* _PROG_ETI_SB_V1 */ supervisor: a.sup, sector: a.sector, tema: 'REFORZAMIENTO', fechaProgramada: f[0], fechaFin: f[f.length - 1], fechas: f, diasDesignados: f.length,
           observaciones: ('Reforzamiento por alertas ETI · ' + $('alr-po' + i).value).slice(0, 480), estado: 'pendiente', registroId: null, creadoPor: S.nom || S.user || '', creadoEn: new Date().toISOString(),
           empresa: empDe(a.sector, a.emp), turno: '', anio: +f[0].slice(0, 4), semanas: f.map(semana).filter(function (w, k, arr) { return arr.indexOf(w) === k; }), origen: 'EVALUACION_ETI_ALERTAS', creadoPorUsuario: S.user || '', cicloAlertas: c.id });
         aviso('📅 Reforzamiento programado para ' + f.map(fF).join(', '), 's'); cargar();
